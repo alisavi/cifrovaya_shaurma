@@ -1,7 +1,7 @@
 ---
 name: checker
 description: Проверяет работу w1-hab по рубрике shared/rubric/practice-v1.json и пишет review/report.json со статусами ok / partial / missing. Оценку не выставляет.
-version: 1
+version: 2
 ---
 
 # Checker: проверка по рубрике
@@ -17,7 +17,8 @@ version: 1
 1. Прочитай рубрику. Если её нет — запиши blocker `rubric_missing` и не
    придумывай критерии.
 2. Проверь наличие обязательных артефактов из `required_artifacts`.
-3. По каждому критерию собери **evidence**: путь к файлу, фрагмент, число.
+3. По каждому критерию собери **evidence**: путь к файлу, **цитата** (фрагмент)
+   и число. Для `partial` / `missing` перечисли в `gap`, **чего не хватает**.
 4. Присвой статус:
    - `ok` — все проверки критерия выполнены;
    - `partial` — выполнена часть, есть устранимый пробел;
@@ -38,7 +39,8 @@ version: 1
       "id": "passport",
       "status": "ok",
       "weight": 0.12,
-      "evidence": ["data/PASSPORT.md: url, license, sha256"],
+      "evidence": ["data/PASSPORT.md: url, license, sha256; цитата: «sha256 …»"],
+      "gap": [],
       "blockers": []
     }
   ],
@@ -63,4 +65,5 @@ version: 1
 
 ## CHANGELOG
 
+- v2 (2026-11-29): явные `gap` для partial/missing и требование цитаты в evidence.
 - v1 (2026-11-24): первый вариант проверки по `practice-v1.json`.

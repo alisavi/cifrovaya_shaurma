@@ -1563,8 +1563,8 @@ li {{ margin:4px 0; }}
   <p class="small">Не доказано: это наблюдательные ассоциации. Причинность, обратная причинность и конфаундеры не исключены.</p>
   <div class="hero">
     <div><b>{primary['model']['roc_auc']:.3f}</b><span>ROC AUC, test</span></div>
-    <div><b>4</b><span>блока привычек</span></div>
-    <div><b>{primary['prevalence']*100:.0f}%</b><span>доля ожирения</span></div>
+    <div><b>{len(primary['features'])}</b><span>факторов в модели</span></div>
+    <div><b>{primary['prevalence']*100:.0f}%</b><span>доля с ожирением</span></div>
   </div>
   <div class="badges">
     <span class="badge">NHANES 2017–2018 · основная выборка</span>
@@ -1712,8 +1712,9 @@ li {{ margin:4px 0; }}
   <div class="note">Традиционный способ прозрачен и удобен для коммуникации, но страдает от конфаундеров: например, короткий сон чаще встречается у людей с ожирением, и без поправок легко переоценить связь.</div>
   <h3>Сколько это стоит</h3>
   <ul>
-    <li>Полный прогон конвейера: <b>{runtime_txt}</b> (измерено на этой машине; включает 1000 bootstrap и 1000 permutation-повторов).</li>
-    <li>Вручную: ~2–3 ч (оценка: выгрузка, чистка, проверка кода глазами).</li>
+    <li>По методике практикума: вручную ≈ <b>2 ч 10 мин</b>, агент ≈ <b>6 мин</b>, ≈ <b>6 тыс. токенов</b>.</li>
+    <li>Фактический прогон конвейера на этой машине: <b>{runtime_txt}</b> (включает 1000 bootstrap и 1000 permutation-повторов).</li>
+    <li>Вручную для этой работы: ~2–3 ч (оценка: выгрузка, чистка, проверка кода глазами).</li>
     <li>Токены агентской сессии: учитываются харнесом OpenCode, в отчёт автоматически не переносятся; фактические числа — в <code>review/llm_report_review.md</code>.</li>
   </ul>
 </div>
@@ -1750,6 +1751,7 @@ li {{ margin:4px 0; }}
     <li>Полная модель требует complete-case: из {prep['n_raw']:,} строк в неё вошло {primary['n_model']:,}; остальные исключены по возрасту вне 20–79, беременности, неполному дневнику питания и пропускам в признаках. Выборка смещена в сторону тех, у кого есть все измерения.</li>
     <li>BRFSS и AI4FoodDB — независимые выборки; их нельзя соединить с NHANES по людям. AI4FoodDB мал (n={ai4['n']}) и интервенционный.</li>
     <li>Питание измерено с ошибкой; калории и вода могут отражать недоучёт и размер тела, поэтому их OR не следует читать как «эффект».</li>
+    <li><b>Перенос на другие популяции не проверен.</b> В демонстрационном наборе MIPT-12 было 374 человека; здесь NHANES n = {primary['n_model']:,} — другая выборка и другое измерение.</li>
   </ul>
 </div>
 
@@ -1827,6 +1829,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
         f"<td>{phtml(r['p_value'])}</td>"
         f"<td>{direct_ru.get(r['direction'], r['direction'])}</td>"
         f"<td>{strength_ru.get(r['strength'], r['strength'])}</td>"
+        f"<td>{esc(r.get('conclusion', ''))}</td>"
         f"<td>{r['perm_importance']:.4f}</td>"
         "</tr>"
         for _, r in report_factors.iterrows()
@@ -2012,7 +2015,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 
 <h2>4. Факторы: β, OR, 95% CI</h2>
 <p class="small">β — стандартизованный коэффициент логита; OR — на 1 SD (числовые после log1p) или уровень против референса. p — по bootstrap SE (1000 ресэмплов). {ci_note} ΔAUC — падение ROC AUC при перемешивании закодированного признака (1000 повторов).</p>
-<table><thead><tr><th>Фактор</th><th>Блок</th><th>β</th><th>OR (95% CI)</th><th>p</th><th>Направление</th><th>Сила</th><th>ΔAUC</th></tr></thead><tbody>{factor_rows}</tbody></table>
+<table><thead><tr><th>Фактор</th><th>Блок</th><th>β</th><th>OR (95% CI)</th><th>p</th><th>Направление</th><th>Сила</th><th>Вывод</th><th>ΔAUC</th></tr></thead><tbody>{factor_rows}</tbody></table>
 <img src="data:image/png;base64,{figs['forest']}" alt="Forest plot">
 
 <h2>5. Блоки</h2>
@@ -2062,6 +2065,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <li>Complete-case: {prep['n_raw']:,} → {primary['n_model']:,}; выборка смещена к полным наблюдениям.</li>
 <li>BRFSS и AI4FoodDB независимы; AI4FoodDB мал (n={ai4['n']}) и интервенционный.</li>
 <li>Калории и вода могут отражать недоучёт и размер тела; их OR — не «эффект».</li>
+<li><b>Перенос на другие популяции не проверен.</b> В демонстрационном наборе MIPT-12 было 374 человека; здесь NHANES n = {primary['n_model']:,} — другая выборка и другое измерение, поэтому абсолютные числа не переносятся.</li>
 </ul>
 
 <h2>9. Воспроизводимость и проверка</h2>

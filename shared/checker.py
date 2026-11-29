@@ -291,6 +291,7 @@ def main() -> int:
                 "status": status,
                 "weight": crit.get("weight", 0),
                 "evidence": [f"{c['check']}: {c['evidence']}" for c in sub],
+                "gap": [f"{c['check']}: {c['evidence']}" for c in sub if c["status"] != "ok"],
                 "checks": sub,
                 "blockers": [cid] if is_blocker else [],
             }

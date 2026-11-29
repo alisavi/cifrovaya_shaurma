@@ -19,6 +19,9 @@
 [`data/PASSPORT.md`](data/PASSPORT.md). Три массива независимы и не
 соединяются по участникам.
 
+> В задании MIPT-11 `report.json` — это выход checker:
+> [`review/report.json`](review/report.json).
+
 > Командный корневой `PASSPORT.md` описывает AI4FoodDB baseline V0
 > (n≈100). Рабочая модель ML-A построена на NHANES 2017–2018 (n=3 984);
 > согласование меток и порогов — в [`spec.md`](spec.md), раздел КТ-1.
@@ -55,6 +58,17 @@
 
 Содержание и числа в них одинаковые; меняется только подача. Оба отчёта
 содержат секцию «Традиционный способ» и оговорку «связь ≠ причинность».
+
+## Что сдать (MIPT-11 / MIPT-12)
+
+- `.opencode/skills/executor/SKILL.md` — промпт исполнителя.
+- `.opencode/skills/checker/SKILL.md` — промпт проверки по рубрике.
+- `notebook.ipynb` — 22 выполненные ячейки с комментариями «зачем».
+- `review/report.json` — выход checker (в задании MIPT-11 — `report.json`).
+- `report/report.html` — яркая версия.
+- `report/report_engineer.html` — инженерная версия.
+- `out/metrics.json`, `out/factors.csv` — числа и факторы.
+- `.opencode/opencode.json` — модель без ключей; ключи только в окружении.
 
 ## Запуск
 
