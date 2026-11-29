@@ -24,4 +24,6 @@
 - y_hypertension: доля '1' = 0.545, NaN = 1
 - y_high_hr: доля '1' = 0.202, NaN = 1
 - y_sleep_disturbance: доля '1' = 0.310, NaN = 0
-- saved: data/processed/ai4_clean.parquet, sha256=8082f3aa575d00bf
+- saved: data/processed/ai4_clean.csv (sha256=71964ac13c9ded8edec0b8c9741c3a263c485754f35724a74898e49bd8c46fe0)
+- saved: data/processed/ai4_clean.parquet (sha256=8082f3aa575d00bf0e2e8af58221cd90373dcddf4c9a2189268325759fe927f8)
+- manifest: data/processed/manifest.json (shape, target rates, full sha256)
