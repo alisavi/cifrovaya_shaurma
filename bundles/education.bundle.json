@@ -30,6 +30,7 @@
     "out/metrics.json",
     "out/factors.csv",
     "out/feature_map.json",
+    "data/processed/nhanes_freeze.json",
     "report/report.html",
     "report/report_engineer.html",
     "review/report.json",
@@ -39,6 +40,7 @@
     "Не выдумывать ссылку, лицензию, sha256 и данные.",
     "Не заполнять пропуски средним.",
     "Не заявлять причинность: только ассоциации и гипотезы.",
+    "КТ-2: заморозить датасет и записать sha256 в data/processed/nhanes_freeze.json.",
     "Оценку выставляет человек, не агент."
   ]
 }

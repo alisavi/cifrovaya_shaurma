@@ -6,6 +6,8 @@
 # Данные: у каждого свои, в git не коммитим
 works/*/data/raw/*
 !works/*/data/raw/.gitkeep
+data/raw/*
+!data/raw/.gitkeep
 
 # Машинные результаты пересобираются; в git — только итоговые артефакты
 works/*/out/*
