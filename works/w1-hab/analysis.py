@@ -36,6 +36,7 @@ import pandas as pd
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
 from scipy import sparse
+from scipy.spatial import ConvexHull
 from scipy.stats import chi2_contingency, norm
 from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
@@ -56,6 +57,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from eda import build_eda
+from clusters import run_clusters
 from ml_a.config import N_BOOT, N_PERM, SEED, TEST_SIZE
 from ml_a.handover import write_handover
 from ml_a.pipeline import (
@@ -1071,7 +1073,7 @@ def fig_b64(fig):
     return base64.b64encode(buf.getvalue()).decode()
 
 
-def make_figures(primary, trad, factors=None, eda=None):
+def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None):
     # block importance
     blocks = primary["blocks"]
     names = ["Питание", "Сон", "Стресс", "Активность", "Контроль"]
@@ -1261,6 +1263,138 @@ def make_figures(primary, trad, factors=None, eda=None):
     fig.tight_layout()
     f_corr = fig_b64(fig)
 
+    # Overview: sample flow, outcome balance, missingness
+    f_overview = None
+    if prep is not None:
+        fig, axes = plt.subplots(1, 3, figsize=(14, 3.8))
+        n_raw = prep["n_raw"]
+        n_clean = len(prep["clean"])
+        n_model = primary["n_model"]
+        axes[0].bar(
+            ["исходно", "после очистки", "в модели"],
+            [n_raw, n_clean, n_model],
+            color=["#9aa0a6", "#8fb8d6", "#2f6f4e"],
+        )
+        for i, v in enumerate([n_raw, n_clean, n_model]):
+            axes[0].text(i, v, f"{v:,}".replace(",", " "), ha="center", va="bottom", fontsize=9)
+        axes[0].set_title("Путь выборки")
+        axes[0].set_ylabel("n")
+        axes[0].grid(axis="y", alpha=0.2)
+        axes[0].tick_params(labelsize=8)
+
+        prev = primary["prevalence"]
+        axes[1].bar(
+            ["нет", "есть"],
+            [(1 - prev) * 100, prev * 100],
+            color=["#8fb8d6", "#e2b07a"],
+        )
+        for i, v in enumerate([(1 - prev) * 100, prev * 100]):
+            axes[1].text(i, v + 1, f"{v:.0f}%", ha="center", fontsize=10)
+        axes[1].set_ylim(0, 75)
+        axes[1].set_title("Ожирение (ИМТ ≥ 30)")
+        axes[1].set_ylabel("%")
+        axes[1].grid(axis="y", alpha=0.2)
+        axes[1].tick_params(labelsize=8)
+
+        miss = sorted(prep["missing"], key=lambda x: x["missing_pct"], reverse=True)[:6]
+        if miss:
+            axes[2].barh(
+                [m["variable"] for m in miss][::-1],
+                [m["missing_pct"] for m in miss][::-1],
+                color="#b07a2a",
+            )
+            for i, m in enumerate(miss[::-1]):
+                axes[2].text(m["missing_pct"], i, f" {m['missing_pct']:.1f}%", va="center", fontsize=8)
+            axes[2].set_title("Пропуски до complete-case")
+            axes[2].set_xlabel("%")
+            axes[2].grid(axis="x", alpha=0.2)
+            axes[2].tick_params(labelsize=8)
+        fig.suptitle("Обзор исходных данных и аналитической выборки")
+        fig.tight_layout()
+        f_overview = fig_b64(fig)
+
+    # Cluster map: PCA scatter with convex-hull regions + obesity by cluster
+    f_cluster = None
+    f_cluster_profile = None
+    if clusters is not None:
+        c = clusters["summary"]
+        coords = clusters["coords"]
+        labels = clusters["labels"]
+        k = c["k"]
+        colors = ["#2f6f4e", "#3b7ea1", "#b07a2a", "#7a4f9a", "#9aa0a6", "#b03a2e"]
+        fig, axes = plt.subplots(
+            1, 2, figsize=(14, 5.8), gridspec_kw={"width_ratios": [1.75, 1]}
+        )
+        ax = axes[0]
+        for j in range(k):
+            m = labels == j
+            ax.scatter(
+                coords[m, 0], coords[m, 1], s=10, alpha=0.32,
+                color=colors[j % len(colors)], label=f"К{j + 1}",
+            )
+            pts = coords[m]
+            if len(pts) >= 3:
+                try:
+                    hull = ConvexHull(pts)
+                except Exception:
+                    hull = None
+                if hull is not None:
+                    poly = pts[hull.vertices]
+                    ax.fill(
+                        poly[:, 0], poly[:, 1],
+                        color=colors[j % len(colors)], alpha=0.10,
+                    )
+                    ax.plot(
+                        np.append(poly[:, 0], poly[0, 0]),
+                        np.append(poly[:, 1], poly[0, 1]),
+                        color=colors[j % len(colors)], lw=1.2,
+                    )
+            cx, cy = clusters["centroids"][j]
+            ax.scatter([cx], [cy], marker="*", s=220, color=colors[j % len(colors)],
+                       edgecolor="black", linewidth=0.7, zorder=5)
+            ax.annotate(f"К{j + 1}", (cx, cy), textcoords="offset points",
+                        xytext=(6, 6), fontsize=9, fontweight="bold")
+        ev = c["pca_explained_variance"]
+        ax.set_xlabel(f"PC1 ({ev[0] * 100:.0f}% дисперсии)")
+        ax.set_ylabel(f"PC2 ({ev[1] * 100:.0f}% дисперсии)")
+        ax.set_title("Когорты привычек: проекция PCA и области кластеров")
+        ax.legend(fontsize=8, loc="best")
+        ax.grid(alpha=0.18)
+
+        ax = axes[1]
+        ks = list(range(k))
+        rates = [c["obesity_rate"][j] * 100 for j in ks]
+        ax.barh(
+            [f"К{j + 1}" for j in ks][::-1],
+            rates[::-1],
+            color=[colors[j % len(colors)] for j in ks][::-1],
+        )
+        for i, v in enumerate(rates[::-1]):
+            ax.text(v + 1, i, f"{v:.0f}%", va="center", fontsize=9)
+        ax.set_xlim(0, 70)
+        ax.set_xlabel("% с ожирением")
+        ax.set_title("Ожирение по когортам")
+        ax.grid(axis="x", alpha=0.2)
+        fig.tight_layout()
+        f_cluster = fig_b64(fig)
+
+        fig, ax = plt.subplots(figsize=(10, 5.6))
+        feats = c["features"]
+        zmat = np.array([[c["z_profiles"][j][f] for j in range(k)] for f in feats])
+        im = ax.imshow(zmat, aspect="auto", cmap="RdBu_r", vmin=-1.6, vmax=1.6)
+        ax.set_xticks(range(k))
+        ax.set_xticklabels([f"К{j + 1}" for j in range(k)])
+        ax.set_yticks(range(len(feats)))
+        ax.set_yticklabels([RAW_LABELS[f][0] for f in feats], fontsize=8)
+        for i in range(len(feats)):
+            for j in range(k):
+                ax.text(j, i, f"{zmat[i, j]:.1f}", ha="center", va="center", fontsize=7,
+                        color="white" if abs(zmat[i, j]) > 0.9 else "#222")
+        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04, label="z-оценка среднего")
+        ax.set_title("Профили когорт: отклонение от среднего (z)")
+        fig.tight_layout()
+        f_cluster_profile = fig_b64(fig)
+
     return {
         "blocks": f_blocks,
         "forest": f_forest,
@@ -1269,6 +1403,9 @@ def make_figures(primary, trad, factors=None, eda=None):
         "dist": f_dist,
         "box": f_box,
         "corr": f_corr,
+        "overview": f_overview,
+        "cluster": f_cluster,
+        "cluster_profile": f_cluster_profile,
     }
 
 
@@ -1302,12 +1439,13 @@ def build_report(results, checker=None, runtime_seconds=None):
     ai4 = results["ai4food"]
     eda = results["eda"]
     freeze = results["freeze"]
+    clusters = results["clusters"]
 
     report_factors, stability = load_mlb_factors(primary["factors"])
     mlb_canonical = report_factors is not None
     if report_factors is None:
         report_factors = primary["factors"]
-    figs = make_figures(primary, trad, factors=report_factors, eda=eda)
+    figs = make_figures(primary, trad, factors=report_factors, eda=eda, prep=prep, clusters=clusters)
 
     f = report_factors
     main = f[f["block"].isin(["питание", "сон", "стресс", "активность"])].copy()
@@ -1447,6 +1585,20 @@ def build_report(results, checker=None, runtime_seconds=None):
         f"<td>{r['f']:.2f}</td><td>{pfmt(r['p'])}</td></tr>"
         for r in eda["anova"]
     )
+    cl = clusters["summary"]
+    cluster_rows = "\n".join(
+        f"<tr><td>К{j + 1}</td><td>{esc(cl['labels'][j])}</td>"
+        f"<td>{cl['sizes'][j]:,}</td><td>{cl['obesity_rate'][j] * 100:.0f}%</td></tr>".replace(",", " ")
+        for j in range(cl["k"])
+    )
+    silhouette_rows = "\n".join(
+        f"<tr><td>{k}</td><td>{v:.3f}</td></tr>"
+        for k, v in cl["silhouette_by_k"].items()
+    )
+    worst = max(range(cl["k"]), key=lambda j: cl["obesity_rate"][j])
+    best = min(range(cl["k"]), key=lambda j: cl["obesity_rate"][j])
+    best_k_sil = max(cl["silhouette_by_k"], key=cl["silhouette_by_k"].get)
+    best_sil = cl["silhouette_by_k"][best_k_sil]
 
     checker_html = ""
     if checker:
@@ -1576,6 +1728,36 @@ li {{ margin:4px 0; }}
 </header>
 
 <div class="card">
+  <h2>0. Обзор исходных данных</h2>
+  <p>Исследование опирается на три <b>независимых</b> массива. Основная модель построена на NHANES 2017–2018: это единственный из трёх источников, где все четыре блока привычек и измеренный ИМТ доступны на одном человеке. BRFSS 2024 и AI4FoodDB проверяют направления связей, но не соединяются с NHANES по участникам.</p>
+  <table>
+    <thead><tr><th>Массив</th><th>Роль</th><th>Что даёт</th><th>n</th></tr></thead>
+    <tbody>
+      <tr><td>NHANES 2017–2018</td><td>основная модель</td><td>питание, сон, PHQ-9, активность, измеренные ИМТ/АД/пульс</td><td>{primary['n_model']:,}</td></tr>
+      <tr><td>BRFSS 2024</td><td>репликация</td><td>стресс, активность, самоотчётный ИМТ</td><td>{brfss['n']:,}</td></tr>
+      <tr><td>AI4FoodDB</td><td>внешняя проверка</td><td>DASS-21, сон, IPAQ, антропометрия</td><td>{ai4['n']}</td></tr>
+    </tbody>
+  </table>
+  <img src="data:image/png;base64,{figs['overview']}" alt="Обзор выборки, исхода и пропусков">
+  <p class="small muted">Слева — путь выборки: {prep['n_raw']:,} строк в исходном файле → {len(prep['clean']):,} после очистки → {primary['n_model']:,} в модели. В центре — баланс целевого исхода. Справа — крупнейшие пропуски до complete-case.</p>
+</div>
+
+<div class="card">
+  <h2>0.1. Цель и проблема</h2>
+  <p><b>Проблема.</b> Ожирение — многофакторное состояние, и на практике трудно понять, какие именно привычки связаны с ним сильнее: питание, сон, стресс или активность. Без такого сравнения профилактика распыляется на всё сразу, а выводы часто делаются по одному признаку без поправки на возраст, пол и социальные факторы.</p>
+  <p><b>Цель.</b> Оценить <b>направление, силу и устойчивость</b> связи четырёх блоков привычек с ожирением (ИМТ ≥ 30) на репрезентативной по измерениям выборке NHANES; для каждого фактора дать OR, 95% CI и permutation-вклад, а ранжирование блоков проверить на устойчивость.</p>
+  <p><b>Вопросы исследования.</b></p>
+  <ol>
+    <li>Какой блок привычек точечно сильнее связан с ожирением и устойчив ли этот ранг?</li>
+    <li>Какие отдельные факторы имеют направление, не включающее 1 в 95% CI?</li>
+    <li>Воспроизводятся ли направления в BRFSS 2024 и AI4FoodDB?</li>
+    <li>Какие устойчивые когорты привычек можно выделить и как в них различается доля ожирения?</li>
+  </ol>
+  <p><b>Что это даёт.</b> Результат — не причинный вывод и не рекомендация, а <b>карта гипотез</b>: какие блоки и факторы стоит проверять в продольных исследованиях и на каких группах строить профилактику. Это помогает сузить пространство гипотез и честно показать, где данные не позволяют утверждать направление.</p>
+  <div class="note">Наблюдательные данные: все утверждения — ассоциации. Причинность, обратная причинность и конфаундеры не исключены.</div>
+</div>
+
+<div class="card">
   <h2>Коротко</h2>
   <ul>
     <li><b>Наибольшая точечная важность — {block_labels[top_block].lower()}</b>: {primary['blocks'][top_block][0]:.4f} ROC AUC (95% CI {primary['blocks'][top_block][1]:.4f}–{primary['blocks'][top_block][2]:.4f}). Интервалы питания, сна и активности пересекаются, поэтому ранг между ними не объявляем. Блок контроля (возраст, раса и др.) ещё сильнее и служит ориентиром.</li>
@@ -1633,6 +1815,20 @@ li {{ margin:4px 0; }}
   <h3>Связь категориальных контролей с ожирением</h3>
   <table><thead><tr><th>Переменная</th><th>n</th><th>χ²</th><th>p</th><th>Cramér's V</th></tr></thead><tbody>{chi_rows}</tbody></table>
   <div class="note">Корреляции и χ² не учитывают конфаундеры. Например, возраст связан и с ИМТ, и с привычками, поэтому «сырая» связь может исчезнуть в модели.</div>
+</div>
+
+<div class="card">
+  <h2>2.2. Кластерный анализ: когорты привычек</h2>
+  <p>Чтобы увидеть не отдельные факторы, а <b>сочетания привычек</b>, мы кластеризовали модельную выборку методом k-means по стандартизованным признакам четырёх блоков (питание, сон, стресс, активность). Число кластеров <b>k = {cl['k']}</b> выбрано для интерпретируемости: максимум silhouette достигается при k = {best_k_sil} ({best_sil:.3f}), но такое разбиение делит выборку в основном по калорийности. Для k = {cl['k']} silhouette = {cl['silhouette']:.3f}, поэтому границы когорт — разведочные, а не жёсткие.</p>
+  <table><thead><tr><th>Когорта</th><th>Описание</th><th>n</th><th>Ожирение</th></tr></thead><tbody>{cluster_rows}</tbody></table>
+  <img src="data:image/png;base64,{figs['cluster']}" alt="Когорты привычек: PCA-скаттер и доля ожирения">
+  <p class="small muted">Слева — проекция PCA: точки — участники, цвет — когорта, выпуклые области — границы кластеров, звёзды — центроиды. Справа — доля ожирения по когортам. Области на скаттере описательные, а не диагностические.</p>
+  <img src="data:image/png;base64,{figs['cluster_profile']}" alt="Профили когорт">
+  <p class="small muted">Тепловая карта: средние признаки когорты в z-оценках относительно всей выборки. Красное — выше среднего, синее — ниже.</p>
+  <details><summary>Silhouette по числу кластеров</summary>
+    <table><thead><tr><th>k</th><th>silhouette</th></tr></thead><tbody>{silhouette_rows}</tbody></table>
+  </details>
+  <div class="note">Когорты — описательные комбинации привычек, а не причинные типы. Различия в доле ожирения между ними — ассоциации; малый silhouette означает, что границы могут смещаться при другой выборке.</div>
 </div>
 
 <div class="card">
@@ -1762,8 +1958,11 @@ li {{ margin:4px 0; }}
     <li><b>У сна связь с ожирением сильнее для диагностированного нарушения сна</b> (OR {sleep_dx['or_per_sd']:.2f}, 95% CI {sleep_dx['ci_low']:.2f}–{sleep_dx['ci_high']:.2f}), чем для длительности (OR {sleep_h['or_per_sd']:.2f}, CI включает 1); это ассоциация, требующая продольной проверки.</li>
     <li><b>У активности связь с ожирением наблюдается в основном для сидячего времени</b>: OR {sed['or_per_sd']:.2f} ({sed['ci_low']:.2f}–{sed['ci_high']:.2f}); MVPA — OR {mvpa['or_per_sd']:.2f} ({mvpa['ci_low']:.2f}–{mvpa['ci_high']:.2f}). Это может быть следствием измерения и обратной причинности.</li>
     <li><b>Стресс-прокси:</b> в NHANES {stress_conclusion}; в BRFSS (OR {brfss['terms']['high_stress']['or']:.2f}) связь положительная, но permutation-вклад блока в NHANES неотличим от нуля, а в AI4FoodDB связь не определена. Гипотеза: связь слабая, возможно нелинейная, и требует лучшей шкалы стресса.</li>
+    <li><b>Когорты привычек.</b> K-means (k = {cl['k']}) выделил {cl['k']} описательные когорты. Самая высокая доля ожирения — «{esc(cl['labels'][worst])}» ({cl['obesity_rate'][worst] * 100:.0f}%), самая низкая — «{esc(cl['labels'][best])}» ({cl['obesity_rate'][best] * 100:.0f}%). Это описательное различие: когорты не являются причинными типами, а silhouette = {cl['silhouette']:.3f} невысок, поэтому границы разведочные.</li>
     <li>Все утверждения — ассоциации. Для причинных выводов нужны продольные данные, инструменты и контроль конфаундеров.</li>
   </ol>
+  <h3>Как это помогает решить проблему</h3>
+  <p>Работа даёт <b>приоритеты для проверки</b>: питание — точечно самый сильный блок, но ранг не устойчив; поэтому в профилактике нельзя опираться только на один блок. Когорты показывают, что высокий стресс и малоподвижность сочетаются с наибольшей долей ожирения, а низкий стресс и хороший сон — с наименьшей. Это не доказательство причинности, но <b>сужает пространство гипотез</b>: следующие шаги — продольные данные, лучшие шкалы стресса и проверка когорт на независимых выборках. Для практики это означает, что сравнивать блоки и когорты нужно честно, с 95% CI и оговоркой о наблюдательном дизайне.</p>
 </div>
 
 <div class="card">
@@ -1791,6 +1990,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
     ai4 = results["ai4food"]
     eda = results["eda"]
     freeze = results["freeze"]
+    clusters = results["clusters"]
 
     report_factors, stability = load_mlb_factors(primary["factors"])
     if report_factors is None:
@@ -1900,6 +2100,20 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
         f"<td>{r['f']:.2f}</td><td>{phtml(r['p'])}</td></tr>"
         for r in eda["anova"]
     )
+    cl = clusters["summary"]
+    cluster_rows = "\n".join(
+        f"<tr><td>К{j + 1}</td><td>{esc(cl['labels'][j])}</td>"
+        f"<td>{cl['sizes'][j]:,}</td><td>{cl['obesity_rate'][j] * 100:.0f}%</td></tr>".replace(",", " ")
+        for j in range(cl["k"])
+    )
+    silhouette_rows = "\n".join(
+        f"<tr><td>{k}</td><td>{v:.3f}</td></tr>"
+        for k, v in cl["silhouette_by_k"].items()
+    )
+    worst = max(range(cl["k"]), key=lambda j: cl["obesity_rate"][j])
+    best = min(range(cl["k"]), key=lambda j: cl["obesity_rate"][j])
+    best_k_sil = max(cl["silhouette_by_k"], key=cl["silhouette_by_k"].get)
+    best_sil = cl["silhouette_by_k"][best_k_sil]
     steps_rows = "\n".join(
         f"<tr><td>{s['step']}</td><td>{s['n']:,}</td><td>{s['removed']:,}</td></tr>".replace(",", " ")
         for s in prep["steps"]
@@ -1979,6 +2193,16 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <h1>Связь привычек с ожирением: инженерный отчёт</h1>
 <p class="sub">То же содержание, что в <a href="report.html">яркой версии</a>; меняется только подача. Наблюдательные данные: ассоциации, не причинность.</p>
 
+<h2>0. Обзор данных</h2>
+<img src="data:image/png;base64,{figs['overview']}" alt="Обзор выборки">
+<table><thead><tr><th>Массив</th><th>Роль</th><th>n</th></tr></thead><tbody>
+<tr><td>NHANES 2017–2018</td><td>основная модель</td><td>{primary['n_model']:,}</td></tr>
+<tr><td>BRFSS 2024</td><td>репликация</td><td>{brfss['n']:,}</td></tr>
+<tr><td>AI4FoodDB</td><td>внешняя проверка</td><td>{ai4['n']}</td></tr>
+</tbody></table>
+<h2>0.1. Цель и проблема</h2>
+<p class="small"><b>Проблема:</b> ожирение многофакторно; неясно, какой блок привычек связан с ним сильнее и устойчиво ли ранжирование. <b>Цель:</b> оценить направление, силу и 95% CI связи четырёх блоков с ожирением и проверить устойчивость; выводы — только ассоциации и гипотезы.</p>
+
 <h2>1. Данные и паспорт</h2>
 <table><thead><tr><th>Массив</th><th>Роль</th><th>Лицензия</th></tr></thead><tbody>
 <tr><td>NHANES 2017–2018</td><td>основная модель: питание, сон, PHQ-9, активность, ИМТ</td><td>public domain</td></tr>
@@ -2004,6 +2228,13 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <table><thead><tr><th>Переменная</th><th>ρ с ИМТ</th><th>p</th><th>ρ с ожирением</th><th>p</th></tr></thead><tbody>{spear_rows}</tbody></table>
 <table><thead><tr><th>Переменная</th><th>n</th><th>χ²</th><th>p</th><th>Cramér's V</th></tr></thead><tbody>{chi_rows}</tbody></table>
 <p class="small">{eda['note']}</p>
+
+<h2>2.2. Кластерный анализ: когорты привычек</h2>
+<p class="small">KMeans по стандартизованным признакам четырёх блоков; k = {cl['k']}, silhouette = {cl['silhouette']:.3f}. Максимум silhouette при k = {best_k_sil} ({best_sil:.3f}), но k = {cl['k']} выбран для интерпретируемости. Кластеры описательные, не причинные типы.</p>
+<table><thead><tr><th>Когорта</th><th>Описание</th><th>n</th><th>Ожирение</th></tr></thead><tbody>{cluster_rows}</tbody></table>
+<img src="data:image/png;base64,{figs['cluster']}" alt="Когорты привычек">
+<img src="data:image/png;base64,{figs['cluster_profile']}" alt="Профили когорт">
+<details><summary>Silhouette по k</summary><table><thead><tr><th>k</th><th>silhouette</th></tr></thead><tbody>{silhouette_rows}</tbody></table></details>
 
 <h2>3. Модель</h2>
 <table><thead><tr><th>Модель</th><th>ROC AUC</th><th>PR AUC</th><th>Accuracy</th><th>Balanced acc.</th><th>Log loss</th><th>Brier</th></tr></thead><tbody>
@@ -2058,6 +2289,15 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <table><thead><tr><th>Метка</th><th>n</th><th>Доля «1»</th><th>Порог</th></tr></thead><tbody>{ai4_v0_rows}</tbody></table>
 <p class="small">AI4 baseline V0, n≈100; не primary, пороги совпадают с корневым PASSPORT.md.</p>
 
+<h2>7.1. Выводы-гипотезы</h2>
+<ul>
+<li>Питание — точечно самый сильный блок привычек, но 95% CI блоков пересекаются, поэтому ранг не устойчив.</li>
+<li>Стресс-прокси (PHQ-9) имеет OR выше 1, но CI включает 1: направление не определено.</li>
+<li>Когорты: самая высокая доля ожирения — «{esc(cl['labels'][worst])}» ({cl['obesity_rate'][worst] * 100:.0f}%), самая низкая — «{esc(cl['labels'][best])}» ({cl['obesity_rate'][best] * 100:.0f}%); это описательное различие, не причинный эффект.</li>
+<li>Все утверждения — ассоциации. Для причинных выводов нужны продольные данные и контроль конфаундеров.</li>
+</ul>
+<p class="small"><b>Как это помогает:</b> работа сужает пространство гипотез — показывает, какие блоки и когорты проверять в первую очередь, и честно фиксирует, где 95% CI не позволяет утверждать направление. Это основа для продольного исследования и профилактики, а не готовая рекомендация.</p>
+
 <h2>8. Ограничения</h2>
 <ul>
 <li>Наблюдательные данные: ассоциации, не причинные эффекты; конфаундеры и обратная причинность.</li>
@@ -2096,6 +2336,9 @@ def main():
     print("EDA…")
     eda = build_eda(prep["clean"])
 
+    print("Кластерный анализ…")
+    clusters = run_clusters(primary["df"])
+
     print("BRFSS…")
     brfss = external_brfss()
 
@@ -2116,6 +2359,7 @@ def main():
         "brfss": brfss,
         "ai4food": ai4,
         "eda": eda,
+        "clusters": clusters,
         "freeze": freeze,
     }
 
@@ -2189,6 +2433,7 @@ def main():
         ],
         "traditional": trad,
         "eda": eda,
+        "clusters": clusters["summary"],
         "external_checks": {"brfss": brfss, "ai4fooddb": ai4},
         "ml_a": handover,
         "kt2_freeze": {

@@ -121,8 +121,10 @@ ML-B принимает: β, OR, 95% bootstrap CI, направление, си�
    `report/report_engineer.html`.
 7. EDA: описательные статистики, boxplot, корреляционная матрица; традиционные
    тесты — Mann–Whitney U, Kruskal–Wallis, ANOVA, χ².
-8. КТ-2: заморозка `data/processed/nhanes_freeze.json` (n, события, sha256).
-9. Проверка checker по `shared/rubric/practice-v1.json`.
+8. Кластерный анализ: k-means по привычкам, PCA-скаттер с областями когорт,
+   профили и доля ожирения по когортам (описательно, не причинно).
+9. КТ-2: заморозка `data/processed/nhanes_freeze.json` (n, события, sha256).
+10. Проверка checker по `shared/rubric/practice-v1.json`.
 
 ## Границы
 
@@ -137,6 +139,8 @@ ML-B принимает: β, OR, 95% bootstrap CI, направление, си�
 works/w1-hab/
   spec.md
   analysis.py
+  eda.py                     EDA и традиционные тесты
+  clusters.py                k-means, PCA-карта, профили когорт
   notebook.ipynb
   requirements.txt
   ml_a/                      контракт, Pipeline, тесты, handover
@@ -153,6 +157,7 @@ works/w1-hab/
 - все четыре блока размечены, очистка описана с n до/после;
 - EDA: описательные статистики, boxplot, корреляции; традиционные тесты
   (Mann–Whitney, Kruskal–Wallis, ANOVA, χ²);
+- кластерный анализ: когорты, PCA-скаттер с областями, профили и доля ожирения;
 - КТ-2: датасет заморожен, sha256 зафиксирован;
 - baseline и модель сравнены, у факторов есть направление/сила/95% CI;
 - отчёт содержит секцию «Традиционный способ»;

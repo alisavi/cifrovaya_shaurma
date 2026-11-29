@@ -47,6 +47,9 @@
 - EDA: описательные статистики, boxplot по статусу ожирения, Spearman-матрица,
   Mann–Whitney U, Kruskal–Wallis, ANOVA и χ²/Cramér's V — в разделе EDA и
   `out/metrics.json` (`eda`, `traditional`).
+- Кластерный анализ: k-means (k=4) выделяет четыре описательные когорты
+  привычек; на PCA-скаттере показаны области кластеров, доля ожирения —
+  от 39% до 56%. Это разведочные когорты, не причинные типы.
 
 ## Два стиля отчёта
 
@@ -63,7 +66,7 @@
 
 - `.opencode/skills/executor/SKILL.md` — промпт исполнителя.
 - `.opencode/skills/checker/SKILL.md` — промпт проверки по рубрике.
-- `notebook.ipynb` — 22 выполненные ячейки с комментариями «зачем».
+- `notebook.ipynb` — 24 выполненные ячейки с комментариями «зачем».
 - `review/report.json` — выход checker (в задании MIPT-11 — `report.json`).
 - `report/report.html` — яркая версия.
 - `report/report_engineer.html` — инженерная версия.
@@ -149,7 +152,8 @@ works/w1-hab/
   spec.md                    вопрос, данные, метод, границы
   analysis.py                весь конвейер и генерация двух отчётов
   eda.py                     описательные статистики, boxplot, корреляции, тесты
-  notebook.ipynb             22 ячейки: паспорт → очистка → модель → факторы → EDA
+  clusters.py                k-means, PCA-карта и профили когорт
+  notebook.ipynb             24 ячейки: паспорт → очистка → модель → факторы → EDA → кластеры
   requirements.txt
   ml_a/                      ML-A: контракт, Pipeline, тесты, handover
   ml_b/                      ML-B: bootstrap, устойчивость, тесты
