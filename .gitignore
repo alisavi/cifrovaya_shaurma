@@ -15,6 +15,10 @@ works/*/out/*
 !works/*/out/metrics.json
 !works/*/out/factors.csv
 !works/*/out/feature_map.json
+!works/*/out/harmonisation.csv
+!works/*/out/notebook_run.json
+!works/*/out/figures/
+!works/*/out/figures/*.png
 
 # Python / Jupyter
 __pycache__/

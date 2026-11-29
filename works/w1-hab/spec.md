@@ -116,15 +116,20 @@ ML-B принимает: β, OR, 95% bootstrap CI, направление, си�
 4. Baseline (доля положительного класса) → логистическая регрессия
    (стандартизация, one-hot, stratify, фиксированный seed).
 5. Permutation importance на test, 1000 перестановок; bootstrap 1000 для
-   коэффициентов и 95% CI.
+   коэффициентов и 95% CI. Для AUC — bootstrap 95% CI; F1 и калибровка
+   (slope, ECE) — в `out/metrics.json`.
 6. `out/metrics.json`, `out/factors.csv`, `report/report.html`,
    `report/report_engineer.html`.
 7. EDA: описательные статистики, boxplot, корреляционная матрица; традиционные
    тесты — Mann–Whitney U, Kruskal–Wallis, ANOVA, χ².
-8. Кластерный анализ: k-means по привычкам, PCA-скаттер с областями когорт,
+8. PCA: scree, накопленная дисперсия, нагрузки PC1/PC2; корреляции.
+9. Кластерный анализ: k-means по привычкам, PCA-скаттер с областями когорт,
    профили и доля ожирения по когортам (описательно, не причинно).
-9. КТ-2: заморозка `data/processed/nhanes_freeze.json` (n, события, sha256).
-10. Проверка checker по `shared/rubric/practice-v1.json`.
+10. Гармонизация массивов: таблица сопоставимости NHANES/BRFSS/AI4FoodDB.
+11. Мета-анализ: Fisher-z, fixed/random effects, Q, I², τ² для связи
+    «активность–ИМТ».
+12. КТ-2: заморозка `data/processed/nhanes_freeze.json` (n, события, sha256).
+13. Проверка checker по `shared/rubric/practice-v1.json`.
 
 ## Границы
 
@@ -139,14 +144,15 @@ ML-B принимает: β, OR, 95% bootstrap CI, направление, си�
 works/w1-hab/
   spec.md
   analysis.py
-  eda.py                     EDA и традиционные тесты
+  eda.py                     EDA, PCA и традиционные тесты
   clusters.py                k-means, PCA-карта, профили когорт
+  meta.py                    Fisher-z мета-анализ
   notebook.ipynb
   requirements.txt
   ml_a/                      контракт, Pipeline, тесты, handover
   handover/                  модель, test set, contract, CARD, KT-3
   data/{PASSPORT.md,fetch.py,fetch.sh,raw/}
-  out/{metrics.json,factors.csv,feature_map.json}
+  out/{metrics.json,factors.csv,feature_map.json,harmonisation.csv,notebook_run.json,figures/}
   report/{report.html,report_engineer.html}
   review/{report.json,llm_report_review.md}
 ```
@@ -157,7 +163,10 @@ works/w1-hab/
 - все четыре блока размечены, очистка описана с n до/после;
 - EDA: описательные статистики, boxplot, корреляции; традиционные тесты
   (Mann–Whitney, Kruskal–Wallis, ANOVA, χ²);
+- PCA: scree, накопленная дисперсия, нагрузки; гармонизация массивов;
 - кластерный анализ: когорты, PCA-скаттер с областями, профили и доля ожирения;
+- мета-анализ: Fisher-z, fixed/random, Q, I²;
+- AUC с 95% CI, F1 и калибровка модели;
 - КТ-2: датасет заморожен, sha256 зафиксирован;
 - baseline и модель сравнены, у факторов есть направление/сила/95% CI;
 - отчёт содержит секцию «Традиционный способ»;

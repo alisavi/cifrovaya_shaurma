@@ -37,7 +37,7 @@ import statsmodels.api as sm
 import statsmodels.formula.api as smf
 from scipy import sparse
 from scipy.spatial import ConvexHull
-from scipy.stats import chi2_contingency, norm
+from scipy.stats import chi2, chi2_contingency, norm, spearmanr
 from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier
@@ -48,7 +48,10 @@ from sklearn.metrics import (
     average_precision_score,
     balanced_accuracy_score,
     brier_score_loss,
+    f1_score,
     log_loss,
+    precision_score,
+    recall_score,
     roc_auc_score,
     roc_curve,
 )
@@ -58,6 +61,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from eda import build_eda
 from clusters import run_clusters
+from meta import fisher_meta
 from ml_a.config import N_BOOT, N_PERM, SEED, TEST_SIZE
 from ml_a.handover import write_handover
 from ml_a.pipeline import (
@@ -81,8 +85,13 @@ RAW = ROOT / "data" / "raw"
 OUT = ROOT / "out"
 REPORT = ROOT / "report"
 REVIEW = ROOT / "review"
-for p in (OUT, REPORT, REVIEW):
+FIG_DIR = OUT / "figures"
+for p in (OUT, REPORT, REVIEW, FIG_DIR):
     p.mkdir(parents=True, exist_ok=True)
+
+FAST = os.environ.get("W1_HAB_FAST") == "1"
+N_BOOT_EFF = 50 if FAST else N_BOOT
+N_PERM_EFF = 100 if FAST else N_PERM
 
 TARGET_DEF = "BMI >= 30 кг/м² (ожирение, измеренный рост и вес)"
 
@@ -124,6 +133,51 @@ LEVEL_LABELS = {
     "SMQ020": {"2.0": "никогда не курил (vs курил)"},
     "SLQ050": {"2.0": "нет диагноза нарушения сна (vs есть)"},
 }
+
+HARMONISATION = [
+    {
+        "role": "Питание",
+        "nhanes": "DR1TKCAL, белки, жиры, углеводы, клетчатка, калий, вода (24-ч recall)",
+        "brfss": "нет",
+        "ai4": "DS2 water_ml, daily_meals, alcohol; DS3 — фото и метки, без граммов",
+        "comparable": "частично: NHANES — граммы, AI4 — вода/частота; макронутриенты не сопоставимы",
+    },
+    {
+        "role": "Сон",
+        "nhanes": "SLD012 (ч), SLQ120, SLQ050",
+        "brfss": "нет SLEPTIM1 в кодбуке 2024",
+        "ai4": "DS2 sleep_weekdays/weekend, insomnia, somnolence; DS8 Oviedo",
+        "comparable": "частично: длительность и симптомы есть, шкалы разные",
+    },
+    {
+        "role": "Стресс",
+        "nhanes": "PHQ-9: среднее доступных пунктов (0–3)",
+        "brfss": "MENTHLTH: дней плохого психического здоровья",
+        "ai4": "DS2 stress/anxiety/depression; DS9 DASS-21",
+        "comparable": "концептуально да, но шкалы и пороги разные",
+    },
+    {
+        "role": "Активность",
+        "nhanes": "MVPA (мин/нед), PAD680 (сидячее время)",
+        "brfss": "_TOTINDA (бинарно)",
+        "ai4": "DS2 exercise; DS7 IPAQ total MET",
+        "comparable": "частично: бинарно/минуты/MET — разные шкалы",
+    },
+    {
+        "role": "Ожирение",
+        "nhanes": "BMXBMI — измеренный",
+        "brfss": "_BMI5 — самоотчёт",
+        "ai4": "DS1 bmi_kg_m2 — измеренный",
+        "comparable": "да, с поправкой на самоотчёт в BRFSS",
+    },
+    {
+        "role": "АД / пульс",
+        "nhanes": "BPXSY/BPXDI/BPXPLS — измеренные",
+        "brfss": "нет",
+        "ai4": "DS6 vital_signs — измеренные",
+        "comparable": "только NHANES и AI4",
+    },
+]
 
 
 # ---------------------------------------------------------------------------
@@ -227,6 +281,8 @@ def prepare_nhanes():
     df = df.merge(bpq[["SEQN", "BPQ050A"]], on="SEQN", how="left")
     df = df.merge(smq[["SEQN", "SMQ020"]], on="SEQN", how="left")
 
+    duplicates_raw = int(df["SEQN"].duplicated().sum())
+
     # outcomes
     df["obesity"] = (df["BMXBMI"] >= 30).astype(int)
     df["hypertension"] = (
@@ -314,6 +370,7 @@ def prepare_nhanes():
 
     before = len(d)
     cc = d.dropna(subset=features + ["obesity"]).copy()
+    duplicates_model = int(cc["SEQN"].duplicated().sum())
     steps.append({"step": "complete-case по модели", "n": len(cc), "removed": before - len(cc)})
 
     # missingness before complete-case
@@ -345,6 +402,8 @@ def prepare_nhanes():
         "block_map": block_map,
         "dtypes": {f: str(d[f].dtype) for f in features},
         "n_raw": n0,
+        "duplicates": duplicates_raw,
+        "duplicates_model": duplicates_model,
     }
 
 
@@ -359,6 +418,46 @@ def or_from_2x2(a, b, c, d):
     orv = (a * d) / (b * c)
     se = np.sqrt(1 / a + 1 / b + 1 / c + 1 / d)
     return orv, np.exp(np.log(orv) - 1.96 * se), np.exp(np.log(orv) + 1.96 * se)
+
+
+def auc_ci(y_true, p, n_boot=None, seed=SEED):
+    """Percentile bootstrap CI for test ROC AUC."""
+    n_boot = N_BOOT_EFF if n_boot is None else n_boot
+    rng = np.random.default_rng(seed)
+    vals = []
+    y_true = np.asarray(y_true)
+    p = np.asarray(p)
+    for _ in range(n_boot):
+        idx = rng.integers(0, len(y_true), len(y_true))
+        if len(np.unique(y_true[idx])) < 2:
+            continue
+        vals.append(roc_auc_score(y_true[idx], p[idx]))
+    if not vals:
+        return [float("nan"), float("nan")]
+    lo, hi = np.percentile(vals, [2.5, 97.5])
+    return [float(lo), float(hi)]
+
+
+def calibration_stats(y_true, p, n_bins=10):
+    """Calibration slope, intercept and expected calibration error."""
+    y_true = np.asarray(y_true, dtype=float)
+    p = np.clip(np.asarray(p, dtype=float), 1e-6, 1 - 1e-6)
+    logit = np.log(p / (1 - p)).reshape(-1, 1)
+    lr = LogisticRegression(penalty=None, max_iter=1000).fit(logit, y_true)
+    slope = float(lr.coef_[0, 0])
+    intercept = float(lr.intercept_[0])
+    edges = np.linspace(0.0, 1.0, n_bins + 1)
+    bin_id = np.clip(np.digitize(p, edges) - 1, 0, n_bins - 1)
+    ece = 0.0
+    for b in range(n_bins):
+        m = bin_id == b
+        if m.any():
+            ece += (m.sum() / len(p)) * abs(p[m].mean() - y_true[m].mean())
+    return {
+        "slope": slope,
+        "intercept": intercept,
+        "ece": float(ece),
+    }
 
 
 def fit_primary(prep):
@@ -385,6 +484,9 @@ def fit_primary(prep):
             "balanced_accuracy": float(balanced_accuracy_score(yt, pred)),
             "log_loss": float(log_loss(yt, pp)),
             "brier": float(brier_score_loss(yt, pp)),
+            "f1": float(f1_score(yt, pred, zero_division=0)),
+            "precision": float(precision_score(yt, pred, zero_division=0)),
+            "recall": float(recall_score(yt, pred, zero_division=0)),
         }
 
     cv = cross_val_score(
@@ -410,7 +512,7 @@ def fit_primary(prep):
 
     rng = np.random.default_rng(SEED)
     boot = []
-    for _ in range(N_BOOT):
+    for _ in range(N_BOOT_EFF):
         idx = rng.integers(0, len(y), len(y))
         m = LogisticRegression(max_iter=2000, random_state=SEED).fit(Xm[idx], y[idx])
         boot.append(m.coef_[0])
@@ -422,11 +524,11 @@ def fit_primary(prep):
     perm = EncodedPermutation(pipe, Xte, yte)
     idx_by_name = {name: index for index, name in enumerate(perm.names)}
     indiv = {
-        name: perm.drop([index], N_PERM, rng)
+        name: perm.drop([index], N_PERM_EFF, rng)
         for name, index in idx_by_name.items()
     }
     blocks = block_indices(perm.names, prep["block_map"])
-    block_imp = {block: perm.drop(cols, N_PERM, rng) for block, cols in blocks.items()}
+    block_imp = {block: perm.drop(cols, N_PERM_EFF, rng) for block, cols in blocks.items()}
 
     # ---- factor table ----
     rows = []
@@ -520,6 +622,19 @@ def fit_primary(prep):
     fpr_b, tpr_b, _ = roc_curve(yte, p_base)
     fpr_m, tpr_m, _ = roc_curve(yte, p_model)
 
+    base_m = metrics(yte, p_base)
+    model_m = metrics(yte, p_model)
+    model_m["auc_ci"] = auc_ci(yte, p_model)
+    model_m["calibration"] = calibration_stats(yte, p_model)
+
+    _r_act, _p_act = spearmanr(df["log_mvpa"], df["BMXBMI"])
+    activity_bmi = {
+        "r": float(_r_act),
+        "n": int(len(df)),
+        "p": float(_p_act),
+        "measure": "log MVPA vs BMI, measured",
+    }
+
     return {
         "df": df,
         "X": X,
@@ -542,8 +657,9 @@ def fit_primary(prep):
         "tpr_base": tpr_b,
         "fpr_model": fpr_m,
         "tpr_model": tpr_m,
-        "baseline": metrics(yte, p_base),
-        "model": metrics(yte, p_model),
+        "baseline": base_m,
+        "model": model_m,
+        "activity_bmi": activity_bmi,
         "cv": [float(v) for v in cv],
         "cv_mean": float(np.mean(cv)),
         "cv_sd": float(np.std(cv, ddof=1)),
@@ -644,11 +760,28 @@ def traditional(df, full_cv):
 # External checks
 # ---------------------------------------------------------------------------
 
+def cache_is_fresh(cache: Path, source: Path, meta: Path) -> bool:
+    """True when the cache was built from the same source bytes."""
+    if not cache.exists() or not meta.exists() or not source.exists():
+        return False
+    try:
+        m = json.loads(meta.read_text(encoding="utf-8"))
+    except Exception:
+        return False
+    st = source.stat()
+    return (
+        m.get("source_size") == st.st_size
+        and m.get("source_mtime") == int(st.st_mtime)
+        and m.get("cache_size") == cache.stat().st_size
+    )
+
+
 def prepare_brfss():
     cache = OUT / "brfss_subset.csv"
-    if cache.exists():
-        return pd.read_csv(cache)
+    meta = OUT / "brfss_subset.meta.json"
     p = RAW / "extracted" / "LLCP2024.XPT"
+    if cache_is_fresh(cache, p, meta):
+        return pd.read_csv(cache)
     cols = [
         "_BMI5",
         "MENTHLTH",
@@ -665,6 +798,21 @@ def prepare_brfss():
         parts.append(ch[[c for c in cols if c in ch.columns]].copy())
     df = pd.concat(parts, ignore_index=True)
     df.to_csv(cache, index=False)
+    st = p.stat()
+    meta.write_text(
+        json.dumps(
+            {
+                "source": p.relative_to(ROOT).as_posix(),
+                "source_size": st.st_size,
+                "source_mtime": int(st.st_mtime),
+                "cache_size": cache.stat().st_size,
+                "rows": int(len(df)),
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
     return df
 
 
@@ -685,6 +833,15 @@ def external_brfss():
         & d["_SMOKER3"].isin([1, 2, 3, 4])
     ].dropna(subset=["obese", "high_stress", "active", "age", "_SEX"])
     d = d.sample(n=min(50000, len(d)), random_state=SEED)
+
+    bmi = d["_BMI5"] / 100
+    r_act, p_act = spearmanr(d["active"], bmi)
+    activity_bmi = {
+        "r": float(r_act),
+        "n": int(len(d)),
+        "p": float(p_act),
+        "measure": "active (_TOTINDA=1) vs BMI, self-report",
+    }
 
     formula = (
         "obese ~ high_stress + active + age + C(_SEX) + C(_RACE) + "
@@ -714,6 +871,7 @@ def external_brfss():
         "auc": float(roc_auc_score(d["obese"], pred)),
         "auc_cv": float(np.mean(cv)),
         "terms": out,
+        "activity_bmi": activity_bmi,
         "note": "BRFSS 2024 содержит стресс (дни плохого психического здоровья), "
         "активность и ИМТ; сна и макронутриентов в основном массиве нет.",
     }
@@ -748,6 +906,15 @@ def external_ai4food():
     d["sleep_disturbance"] = (
         (d["insomnia"] == 1) | (d["somnolence"] == 1)
     ).astype(int)
+
+    _act = d[["log_met", "bmi_kg_m2"]].dropna()
+    r_act, p_act = spearmanr(_act["log_met"], _act["bmi_kg_m2"])
+    activity_bmi = {
+        "r": float(r_act),
+        "n": int(len(_act)),
+        "p": float(p_act),
+        "measure": "log IPAQ MET vs BMI, measured",
+    }
 
     feats = ["stress_score", "sleep_hours", "log_met", "water_l", "age", "sex_male"]
     cc = d.dropna(subset=feats + ["obesity"]).copy()
@@ -817,6 +984,7 @@ def external_ai4food():
         "event_rate": float(cc["obesity"].mean()),
         "auc_cv": float(np.mean(cv)),
         "terms": terms,
+        "activity_bmi": activity_bmi,
         "v0_labels": v0_labels,
         "note": "AI4FoodDB: DS3 (питание) содержит только фото и метки, без макронутриентов; "
         "нутриционный блок в модели ограничен водой (число приёмов пищи показано описательно).",
@@ -1045,9 +1213,11 @@ NHANES (2017–2018 vs 2021–2023 в корневом паспорте) — и�
 - ANOVA: средний ИМТ по группам сна, активности, стресса, клетчатки и
   образования.
 - χ² и Cramér's V: категориальные контроли против ожирения.
+- PCA: scree, накопленная дисперсия, нагрузки; гармонизация массивов;
+  мета-анализ Fisher-z для связи «активность–ИМТ».
 - p-значения не корректированы на множественные сравнения; это разведочный
   анализ, а не подтверждающая проверка. Результаты — в `out/metrics.json`
-  (`eda`, `traditional`) и в обоих отчётах.
+  (`eda`, `traditional`, `meta_analysis`) и в обоих отчётах.
 
 ## 8. КТ-2: заморозка
 
@@ -1066,14 +1236,17 @@ NHANES (2017–2018 vs 2021–2023 в корневом паспорте) — и�
 # Report
 # ---------------------------------------------------------------------------
 
-def fig_b64(fig):
+def fig_b64(fig, name=None):
+    if name:
+        FIG_DIR.mkdir(parents=True, exist_ok=True)
+        fig.savefig(FIG_DIR / name, dpi=150, bbox_inches="tight")
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=150, bbox_inches="tight")
     plt.close(fig)
     return base64.b64encode(buf.getvalue()).decode()
 
 
-def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None):
+def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None, meta=None):
     # block importance
     blocks = primary["blocks"]
     names = ["Питание", "Сон", "Стресс", "Активность", "Контроль"]
@@ -1091,7 +1264,7 @@ def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None
     ax.set_title("Важность блоков привычек (permutation, 95% CI)")
     ax.grid(axis="x", alpha=0.25)
     fig.tight_layout()
-    f_blocks = fig_b64(fig)
+    f_blocks = fig_b64(fig, "blocks_importance.png")
 
     # forest
     f = factors if factors is not None else primary["factors"]
@@ -1116,7 +1289,7 @@ def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None
     ax.set_title("Факторы привычек: направление и сила связи")
     ax.grid(axis="x", alpha=0.25)
     fig.tight_layout()
-    f_forest = fig_b64(fig)
+    f_forest = fig_b64(fig, "factors_forest.png")
 
     # traditional 2x2
     fig, axes = plt.subplots(2, 2, figsize=(10, 6.5))
@@ -1150,7 +1323,7 @@ def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None
         ax.grid(axis="y", alpha=0.2)
     fig.suptitle("Традиционный способ: доли ожирения по группам", fontsize=12)
     fig.tight_layout()
-    f_trad = fig_b64(fig)
+    f_trad = fig_b64(fig, "traditional_groups.png")
 
     # ROC
     fig, ax = plt.subplots(figsize=(5.2, 4.4))
@@ -1163,7 +1336,7 @@ def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None
     ax.legend(fontsize=8)
     ax.grid(alpha=0.25)
     fig.tight_layout()
-    f_roc = fig_b64(fig)
+    f_roc = fig_b64(fig, "roc_curve.png")
 
     # distributions used by the four blocks and the target
     d = primary["df"]
@@ -1195,7 +1368,7 @@ def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None
         ax.grid(axis="y", alpha=0.2)
     fig.suptitle("Распределения ключевых переменных (модельная выборка)")
     fig.tight_layout()
-    f_dist = fig_b64(fig)
+    f_dist = fig_b64(fig, "distributions.png")
 
     # EDA: boxplots by obesity status
     d = primary["df"]
@@ -1236,7 +1409,7 @@ def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None
         ax.grid(axis="y", alpha=0.2)
     fig.suptitle("EDA: распределения привычек по статусу ожирения (1–99%)")
     fig.tight_layout()
-    f_box = fig_b64(fig)
+    f_box = fig_b64(fig, "eda_boxplot.png")
 
     # EDA: Spearman correlation heatmap
     corr_cols = [
@@ -1261,7 +1434,7 @@ def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None
     fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04, label="Spearman ρ")
     ax.set_title("Корреляционная матрица (Spearman): привычки, контроль, ИМТ")
     fig.tight_layout()
-    f_corr = fig_b64(fig)
+    f_corr = fig_b64(fig, "correlation_heatmap.png")
 
     # Overview: sample flow, outcome balance, missingness
     f_overview = None
@@ -1311,7 +1484,7 @@ def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None
             axes[2].tick_params(labelsize=8)
         fig.suptitle("Обзор исходных данных и аналитической выборки")
         fig.tight_layout()
-        f_overview = fig_b64(fig)
+        f_overview = fig_b64(fig, "overview.png")
 
     # Cluster map: PCA scatter with convex-hull regions + obesity by cluster
     f_cluster = None
@@ -1376,7 +1549,7 @@ def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None
         ax.set_title("Ожирение по когортам")
         ax.grid(axis="x", alpha=0.2)
         fig.tight_layout()
-        f_cluster = fig_b64(fig)
+        f_cluster = fig_b64(fig, "cluster_map.png")
 
         fig, ax = plt.subplots(figsize=(10, 5.6))
         feats = c["features"]
@@ -1393,7 +1566,64 @@ def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None
         fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04, label="z-оценка среднего")
         ax.set_title("Профили когорт: отклонение от среднего (z)")
         fig.tight_layout()
-        f_cluster_profile = fig_b64(fig)
+        f_cluster_profile = fig_b64(fig, "cluster_profiles.png")
+
+    # PCA: scree + loadings
+    f_pca = None
+    if eda and eda.get("pca") and eda["pca"].get("explained"):
+        pca = eda["pca"]
+        exp = pca["explained"]
+        cum = pca["cumulative"]
+        fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
+        axes[0].bar(range(1, len(exp) + 1), exp, color="#8fb8d6", label="доля")
+        axes[0].plot(range(1, len(cum) + 1), cum, marker="o", color="#b03a2e", label="накопленная")
+        axes[0].set_xlabel("компонента")
+        axes[0].set_ylabel("доля дисперсии")
+        axes[0].set_ylim(0, 1.05)
+        axes[0].set_title(f"Scree: PC1+PC2 = {cum[min(1, len(cum)-1)]*100:.0f}%")
+        axes[0].legend(fontsize=8)
+        axes[0].grid(axis="y", alpha=0.2)
+        load = pca["loadings"]
+        feats = list(load)
+        mat = np.array([[load[f]["PC1"], load[f]["PC2"]] for f in feats])
+        im = axes[1].imshow(mat, aspect="auto", cmap="RdBu_r", vmin=-1, vmax=1)
+        axes[1].set_xticks([0, 1], ["PC1", "PC2"])
+        axes[1].set_yticks(range(len(feats)), [RAW_LABELS.get(f, (f,))[0] for f in feats], fontsize=8)
+        for i in range(len(feats)):
+            for j in range(2):
+                axes[1].text(j, i, f"{mat[i, j]:.2f}", ha="center", va="center", fontsize=7,
+                            color="white" if abs(mat[i, j]) > 0.55 else "#222")
+        fig.colorbar(im, ax=axes[1], fraction=0.046, pad=0.04, label="нагрузка")
+        axes[1].set_title("Нагрузки PC1 и PC2")
+        fig.tight_layout()
+        f_pca = fig_b64(fig, "pca_scree_loadings.png")
+
+    # Meta-analysis forest: activity vs BMI across datasets
+    f_meta = None
+    if meta and meta.get("rows"):
+        rows = list(meta["rows"])
+        rows = rows + [
+            {"dataset": "Fixed", "r": meta["fixed"]["r"], "ci_low": meta["fixed"]["ci_low"],
+             "ci_high": meta["fixed"]["ci_high"]},
+            {"dataset": "Random", "r": meta["random"]["r"], "ci_low": meta["random"]["ci_low"],
+             "ci_high": meta["random"]["ci_high"]},
+        ]
+        fig, ax = plt.subplots(figsize=(8, 4.4))
+        y = np.arange(len(rows))
+        for i, r in enumerate(rows):
+            color = "#2f6f4e" if r["dataset"] in {"Fixed", "Random"} else "#3b7ea1"
+            ax.errorbar(
+                r["r"], i,
+                xerr=[[r["r"] - r["ci_low"]], [r["ci_high"] - r["r"]]],
+                fmt="o", color=color, ecolor="#7f8c8d", capsize=3,
+            )
+        ax.axvline(0, color="#b03a2e", ls="--", lw=1)
+        ax.set_yticks(y, [r["dataset"] for r in rows])
+        ax.set_xlabel("Spearman r (95% CI): активность–ИМТ")
+        ax.set_title(f"Мета-анализ: I² = {meta['i2']:.0f}%, Q p = {meta['p_q']:.3f}")
+        ax.grid(axis="x", alpha=0.2)
+        fig.tight_layout()
+        f_meta = fig_b64(fig, "meta_activity_bmi.png")
 
     return {
         "blocks": f_blocks,
@@ -1406,6 +1636,8 @@ def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None
         "overview": f_overview,
         "cluster": f_cluster,
         "cluster_profile": f_cluster_profile,
+        "pca": f_pca,
+        "meta": f_meta,
     }
 
 
@@ -1445,7 +1677,7 @@ def build_report(results, checker=None, runtime_seconds=None):
     mlb_canonical = report_factors is not None
     if report_factors is None:
         report_factors = primary["factors"]
-    figs = make_figures(primary, trad, factors=report_factors, eda=eda, prep=prep, clusters=clusters)
+    figs = make_figures(primary, trad, factors=report_factors, eda=eda, prep=prep, clusters=clusters, meta=results["meta"])
 
     f = report_factors
     main = f[f["block"].isin(["питание", "сон", "стресс", "активность"])].copy()
@@ -1599,6 +1831,24 @@ def build_report(results, checker=None, runtime_seconds=None):
     best = min(range(cl["k"]), key=lambda j: cl["obesity_rate"][j])
     best_k_sil = max(cl["silhouette_by_k"], key=cl["silhouette_by_k"].get)
     best_sil = cl["silhouette_by_k"][best_k_sil]
+    pca = eda.get("pca", {})
+    pca_load_rows = "\n".join(
+        f"<tr><td>{esc(RAW_LABELS.get(f, (f,))[0])}</td>"
+        f"<td>{v['PC1']:+.2f}</td><td>{v['PC2']:+.2f}</td></tr>"
+        for f, v in pca.get("loadings", {}).items()
+    )
+    meta = results["meta"]
+    meta_rows = "\n".join(
+        f"<tr><td>{esc(r['dataset'])}</td><td>{r['n']:,}</td>"
+        f"<td>{r['r']:.3f}</td><td>{r['ci_low']:.3f}–{r['ci_high']:.3f}</td></tr>".replace(",", " ")
+        for r in meta.get("rows", [])
+    )
+    harm_rows = "\n".join(
+        f"<tr><td>{esc(h['role'])}</td><td>{esc(h['nhanes'])}</td>"
+        f"<td>{esc(h['brfss'])}</td><td>{esc(h['ai4'])}</td>"
+        f"<td>{esc(h['comparable'])}</td></tr>"
+        for h in HARMONISATION
+    )
 
     checker_html = ""
     if checker:
@@ -1746,6 +1996,12 @@ li {{ margin:4px 0; }}
   <h2>0.1. Цель и проблема</h2>
   <p><b>Проблема.</b> Ожирение — многофакторное состояние, и на практике трудно понять, какие именно привычки связаны с ним сильнее: питание, сон, стресс или активность. Без такого сравнения профилактика распыляется на всё сразу, а выводы часто делаются по одному признаку без поправки на возраст, пол и социальные факторы.</p>
   <p><b>Цель.</b> Оценить <b>направление, силу и устойчивость</b> связи четырёх блоков привычек с ожирением (ИМТ ≥ 30) на репрезентативной по измерениям выборке NHANES; для каждого фактора дать OR, 95% CI и permutation-вклад, а ранжирование блоков проверить на устойчивость.</p>
+  <p><b>Гипотезы и критерий опровержения.</b></p>
+  <ul>
+    <li><b>H1.</b> Питание имеет больший permutation-вклад, чем сон, стресс и активность. Критерий: 95% CI питания не пересекается с CI остальных блоков. Если пересекается — H1 не подтверждена.</li>
+    <li><b>H2.</b> PHQ-9 положительно связан с ожирением. Критерий: OR &gt; 1 и 95% CI не включает 1. Если включает — направление не определено.</li>
+    <li><b>H3.</b> Направление связи активности с ожирением воспроизводится в BRFSS 2024 и AI4FoodDB. Критерий: знак OR совпадает хотя бы в двух массивах; иначе — не воспроизведено.</li>
+  </ul>
   <p><b>Вопросы исследования.</b></p>
   <ol>
     <li>Какой блок привычек точечно сильнее связан с ожирением и устойчив ли этот ранг?</li>
@@ -1783,6 +2039,9 @@ li {{ margin:4px 0; }}
     </tbody>
   </table>
   <p class="small muted">Три массива нельзя соединить по участникам: это независимые выборки. Поэтому сравнение факторов идёт внутри NHANES, а BRFSS/AI4FoodDB проверяют устойчивость направлений.</p>
+  <h3>1.1. Гармонизация массивов</h3>
+  <p class="small">Таблица соответствия: что измерено в каждом массиве и что сопоставимо. Общий эффект считается только по сопоставимым переменным; сравнение NHANES/BRFSS/AI4FoodDB — косвенное.</p>
+  <table><thead><tr><th>Блок</th><th>NHANES 2017–2018</th><th>BRFSS 2024</th><th>AI4FoodDB</th><th>Сопоставимость</th></tr></thead><tbody>{harm_rows}</tbody></table>
 </div>
 
 <div class="card">
@@ -1818,7 +2077,15 @@ li {{ margin:4px 0; }}
 </div>
 
 <div class="card">
-  <h2>2.2. Кластерный анализ: когорты привычек</h2>
+  <h2>2.2. PCA и корреляции</h2>
+  <p>PCA на полных строках ({pca['n']:,} наблюдений): PC1 объясняет {pca['explained'][0]*100:.0f}% дисперсии, PC2 — {pca['explained'][1]*100:.0f}%, вместе — {pca['cumulative'][1]*100:.0f}%. Если первые две компоненты объясняют меньше половины, одной сводной шкалой набор не описать.</p>
+  <img src="data:image/png;base64,{figs['pca']}" alt="PCA: scree и нагрузки">
+  <table><thead><tr><th>Признак</th><th>PC1</th><th>PC2</th></tr></thead><tbody>{pca_load_rows}</tbody></table>
+  <p class="small muted">Нагрузки — вклад стандартизованных признаков в компоненты. Компоненты нельзя сравнивать между NHANES, BRFSS и AI4FoodDB: разные наборы и шкалы переменных. Это описательный шаг, не модель.</p>
+</div>
+
+<div class="card">
+  <h2>2.3. Кластерный анализ: когорты привычек</h2>
   <p>Чтобы увидеть не отдельные факторы, а <b>сочетания привычек</b>, мы кластеризовали модельную выборку методом k-means по стандартизованным признакам четырёх блоков (питание, сон, стресс, активность). Число кластеров <b>k = {cl['k']}</b> выбрано для интерпретируемости: максимум silhouette достигается при k = {best_k_sil} ({best_sil:.3f}), но такое разбиение делит выборку в основном по калорийности. Для k = {cl['k']} silhouette = {cl['silhouette']:.3f}, поэтому границы когорт — разведочные, а не жёсткие.</p>
   <table><thead><tr><th>Когорта</th><th>Описание</th><th>n</th><th>Ожирение</th></tr></thead><tbody>{cluster_rows}</tbody></table>
   <img src="data:image/png;base64,{figs['cluster']}" alt="Когорты привычек: PCA-скаттер и доля ожирения">
@@ -1867,10 +2134,10 @@ li {{ margin:4px 0; }}
     <div><b>{primary['model']['brier']:.3f}</b><span>Brier score</span></div>
     <div><b>{primary['prevalence']*100:.0f}%</b><span>доля ожирения</span></div>
   </div>
-  <table><thead><tr><th>Модель</th><th>ROC AUC</th><th>PR AUC</th><th>Accuracy</th><th>Balanced acc.</th><th>Log loss</th><th>Brier</th></tr></thead>
+  <table><thead><tr><th>Модель</th><th>ROC AUC (95% CI)</th><th>PR AUC</th><th>F1</th><th>Accuracy</th><th>Balanced acc.</th><th>Log loss</th><th>Brier</th><th>Калибровка, slope / ECE</th></tr></thead>
   <tbody>
-    <tr><td>Baseline (доля класса)</td><td>{primary['baseline']['roc_auc']:.3f}</td><td>{primary['baseline']['pr_auc']:.3f}</td><td>{primary['baseline']['accuracy']:.3f}</td><td>{primary['baseline']['balanced_accuracy']:.3f}</td><td>{primary['baseline']['log_loss']:.3f}</td><td>{primary['baseline']['brier']:.3f}</td></tr>
-    <tr><td>Логистическая регрессия</td><td>{primary['model']['roc_auc']:.3f}</td><td>{primary['model']['pr_auc']:.3f}</td><td>{primary['model']['accuracy']:.3f}</td><td>{primary['model']['balanced_accuracy']:.3f}</td><td>{primary['model']['log_loss']:.3f}</td><td>{primary['model']['brier']:.3f}</td></tr>
+    <tr><td>Baseline (доля класса)</td><td>{primary['baseline']['roc_auc']:.3f}</td><td>{primary['baseline']['pr_auc']:.3f}</td><td>{primary['baseline'].get('f1', float('nan')):.3f}</td><td>{primary['baseline']['accuracy']:.3f}</td><td>{primary['baseline']['balanced_accuracy']:.3f}</td><td>{primary['baseline']['log_loss']:.3f}</td><td>{primary['baseline']['brier']:.3f}</td><td>—</td></tr>
+    <tr><td>Логистическая регрессия</td><td>{primary['model']['roc_auc']:.3f} ({primary['model']['auc_ci'][0]:.3f}–{primary['model']['auc_ci'][1]:.3f})</td><td>{primary['model']['pr_auc']:.3f}</td><td>{primary['model']['f1']:.3f}</td><td>{primary['model']['accuracy']:.3f}</td><td>{primary['model']['balanced_accuracy']:.3f}</td><td>{primary['model']['log_loss']:.3f}</td><td>{primary['model']['brier']:.3f}</td><td>{primary['model']['calibration']['slope']:.2f} / {primary['model']['calibration']['ece']:.3f}</td></tr>
   </tbody></table>
   <img src="data:image/png;base64,{figs['roc']}" alt="ROC">
   <p class="small">AUC {primary['model']['roc_auc']:.3f} — умеренная дискриминация. Этого достаточно, чтобы сравнивать вклады блоков, но недостаточно для индивидуального прогноза.</p>
@@ -1940,6 +2207,19 @@ li {{ margin:4px 0; }}
 </div>
 
 <div class="card">
+  <h2>8.1. Мета-анализ: активность и ИМТ</h2>
+  <p>Один и тот же вопрос — связь активности с ИМТ — можно оценить в трёх массивах. Шкалы разные (log MVPA, бинарная активность, log IPAQ MET), поэтому сравнение <b>косвенное</b>. Ниже — корреляции и pooled-оценки Fisher-z.</p>
+  <img src="data:image/png;base64,{figs['meta']}" alt="Forest plot: активность и ИМТ">
+  <table><thead><tr><th>Массив</th><th>n</th><th>r</th><th>95% CI</th></tr></thead><tbody>{meta_rows}</tbody></table>
+  <table><thead><tr><th>Модель</th><th>r</th><th>95% CI</th></tr></thead><tbody>
+    <tr><td>Fixed effects</td><td>{meta['fixed']['r']:.3f}</td><td>{meta['fixed']['ci_low']:.3f}–{meta['fixed']['ci_high']:.3f}</td></tr>
+    <tr><td>Random effects (DL)</td><td>{meta['random']['r']:.3f}</td><td>{meta['random']['ci_low']:.3f}–{meta['random']['ci_high']:.3f}</td></tr>
+  </tbody></table>
+  <p class="small">Q = {meta['q']:.2f}, df = {meta['df']}, p(Q) = {meta['p_q']:.3f}, I² = {meta['i2']:.0f}%, τ² = {meta['tau2']:.4f}. {meta['note']}</p>
+  <div class="note">Высокий I² означает, что общий эффект неоднороден и pooled-оценку нельзя читать как единый эффект для всех популяций.</div>
+</div>
+
+<div class="card">
   <h2>9. Ограничения</h2>
   <ul>
     <li>Наблюдательные данные: ассоциации не доказывают причинность; возможны конфаундеры и обратная причинность.</li>
@@ -1968,7 +2248,7 @@ li {{ margin:4px 0; }}
 <div class="card">
   <h2>11. Воспроизводимость и проверка</h2>
   <p>Seed = {SEED}; версии: pandas {pd.__version__}, numpy {np.__version__}, scikit-learn {__import__('sklearn').__version__}. Запуск: <code>python analysis.py</code>. Данные: <code>data/fetch.py</code> / <code>data/fetch.sh</code>; хеши — в паспорте.</p>
-  <p>Артефакты: <code>out/metrics.json</code>, <code>out/factors.csv</code>, <code>out/feature_map.json</code>, <code>report/report.html</code>. Заморозка КТ-2: <code>data/processed/nhanes_freeze.json</code> (n = {freeze['n']:,}, sha256 датасета).</p>
+  <p>Артефакты: <code>out/metrics.json</code>, <code>out/factors.csv</code>, <code>out/harmonisation.csv</code>, <code>out/notebook_run.json</code>, <code>out/figures/</code>, <code>report/report.html</code>. Заморозка КТ-2: <code>data/processed/nhanes_freeze.json</code> (n = {freeze['n']:,}, sha256 датасета).</p>
   <p class="small">ML-A handover для ML-B: <code>handover/CARD.md</code>, <code>handover/contract.json</code>, <code>handover/model.joblib</code>.</p>
   <p>Инженерная версия того же результата: <a href="report_engineer.html">report/report_engineer.html</a>.</p>
   <h3>Проверка через LLM</h3>
@@ -2015,10 +2295,18 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
         return "&lt;0.001" if p < 0.001 else f"{p:.3f}"
 
     def metric_row(name, m):
+        auc = f"{m['roc_auc']:.3f}"
+        if m.get("auc_ci"):
+            auc += f" ({m['auc_ci'][0]:.3f}–{m['auc_ci'][1]:.3f})"
+        cal = "—"
+        if m.get("calibration"):
+            cal = f"{m['calibration']['slope']:.2f} / {m['calibration']['ece']:.3f}"
         return (
-            f"<tr><td>{name}</td><td>{m['roc_auc']:.3f}</td><td>{m['pr_auc']:.3f}</td>"
+            f"<tr><td>{name}</td><td>{auc}</td><td>{m['pr_auc']:.3f}</td>"
+            f"<td>{m.get('f1', float('nan')):.3f}</td>"
             f"<td>{m['accuracy']:.3f}</td><td>{m['balanced_accuracy']:.3f}</td>"
-            f"<td>{m['log_loss']:.3f}</td><td>{m['brier']:.3f}</td></tr>"
+            f"<td>{m['log_loss']:.3f}</td><td>{m['brier']:.3f}</td>"
+            f"<td>{cal}</td></tr>"
         )
 
     factor_rows = "\n".join(
@@ -2114,6 +2402,24 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
     best = min(range(cl["k"]), key=lambda j: cl["obesity_rate"][j])
     best_k_sil = max(cl["silhouette_by_k"], key=cl["silhouette_by_k"].get)
     best_sil = cl["silhouette_by_k"][best_k_sil]
+    pca = eda.get("pca", {})
+    pca_load_rows = "\n".join(
+        f"<tr><td>{esc(RAW_LABELS.get(f, (f,))[0])}</td>"
+        f"<td>{v['PC1']:+.2f}</td><td>{v['PC2']:+.2f}</td></tr>"
+        for f, v in pca.get("loadings", {}).items()
+    )
+    meta = results["meta"]
+    meta_rows = "\n".join(
+        f"<tr><td>{esc(r['dataset'])}</td><td>{r['n']:,}</td>"
+        f"<td>{r['r']:.3f}</td><td>{r['ci_low']:.3f}–{r['ci_high']:.3f}</td></tr>".replace(",", " ")
+        for r in meta.get("rows", [])
+    )
+    harm_rows = "\n".join(
+        f"<tr><td>{esc(h['role'])}</td><td>{esc(h['nhanes'])}</td>"
+        f"<td>{esc(h['brfss'])}</td><td>{esc(h['ai4'])}</td>"
+        f"<td>{esc(h['comparable'])}</td></tr>"
+        for h in HARMONISATION
+    )
     steps_rows = "\n".join(
         f"<tr><td>{s['step']}</td><td>{s['n']:,}</td><td>{s['removed']:,}</td></tr>".replace(",", " ")
         for s in prep["steps"]
@@ -2202,6 +2508,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 </tbody></table>
 <h2>0.1. Цель и проблема</h2>
 <p class="small"><b>Проблема:</b> ожирение многофакторно; неясно, какой блок привычек связан с ним сильнее и устойчиво ли ранжирование. <b>Цель:</b> оценить направление, силу и 95% CI связи четырёх блоков с ожирением и проверить устойчивость; выводы — только ассоциации и гипотезы.</p>
+<p class="small"><b>H1:</b> питание имеет больший permutation-вклад, чем сон/стресс/активность; критерий — CI не пересекаются. <b>H2:</b> PHQ-9 положительно связан с ожирением; критерий — OR &gt; 1 и CI не включает 1. <b>H3:</b> направление активности воспроизводится в BRFSS/AI4; критерий — совпадение знака хотя бы в двух массивах.</p>
 
 <h2>1. Данные и паспорт</h2>
 <table><thead><tr><th>Массив</th><th>Роль</th><th>Лицензия</th></tr></thead><tbody>
@@ -2211,6 +2518,9 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 </tbody></table>
 <p class="small">Независимые выборки, не соединяются по участникам. Полные ссылки, единицы и невозможные значения — в <code>data/PASSPORT.md</code>.</p>
 <table><thead><tr><th>Файл</th><th>sha256</th></tr></thead><tbody>{hash_rows}</tbody></table>
+
+<h3>1.1. Гармонизация массивов</h3>
+<table><thead><tr><th>Блок</th><th>NHANES</th><th>BRFSS</th><th>AI4FoodDB</th><th>Сопоставимость</th></tr></thead><tbody>{harm_rows}</tbody></table>
 
 <h2>2. Очистка</h2>
 <table><thead><tr><th>Шаг</th><th>n</th><th>Удалено</th></tr></thead><tbody>{steps_rows}</tbody></table>
@@ -2229,7 +2539,12 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <table><thead><tr><th>Переменная</th><th>n</th><th>χ²</th><th>p</th><th>Cramér's V</th></tr></thead><tbody>{chi_rows}</tbody></table>
 <p class="small">{eda['note']}</p>
 
-<h2>2.2. Кластерный анализ: когорты привычек</h2>
+<h2>2.2. PCA и корреляции</h2>
+<p class="small">n = {pca['n']:,}; PC1 = {pca['explained'][0]*100:.0f}%, PC2 = {pca['explained'][1]*100:.0f}%, вместе = {pca['cumulative'][1]*100:.0f}%. Компоненты нельзя сравнивать между массивами.</p>
+<img src="data:image/png;base64,{figs['pca']}" alt="PCA">
+<table><thead><tr><th>Признак</th><th>PC1</th><th>PC2</th></tr></thead><tbody>{pca_load_rows}</tbody></table>
+
+<h2>2.3. Кластерный анализ: когорты привычек</h2>
 <p class="small">KMeans по стандартизованным признакам четырёх блоков; k = {cl['k']}, silhouette = {cl['silhouette']:.3f}. Максимум silhouette при k = {best_k_sil} ({best_sil:.3f}), но k = {cl['k']} выбран для интерпретируемости. Кластеры описательные, не причинные типы.</p>
 <table><thead><tr><th>Когорта</th><th>Описание</th><th>n</th><th>Ожирение</th></tr></thead><tbody>{cluster_rows}</tbody></table>
 <img src="data:image/png;base64,{figs['cluster']}" alt="Когорты привычек">
@@ -2237,7 +2552,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <details><summary>Silhouette по k</summary><table><thead><tr><th>k</th><th>silhouette</th></tr></thead><tbody>{silhouette_rows}</tbody></table></details>
 
 <h2>3. Модель</h2>
-<table><thead><tr><th>Модель</th><th>ROC AUC</th><th>PR AUC</th><th>Accuracy</th><th>Balanced acc.</th><th>Log loss</th><th>Brier</th></tr></thead><tbody>
+<table><thead><tr><th>Модель</th><th>ROC AUC (95% CI)</th><th>PR AUC</th><th>F1</th><th>Accuracy</th><th>Balanced acc.</th><th>Log loss</th><th>Brier</th><th>Калибровка, slope / ECE</th></tr></thead><tbody>
 {metric_row('Baseline (доля класса)', primary['baseline'])}
 {metric_row('Логистическая регрессия', primary['model'])}
 </tbody></table>
@@ -2289,7 +2604,13 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <table><thead><tr><th>Метка</th><th>n</th><th>Доля «1»</th><th>Порог</th></tr></thead><tbody>{ai4_v0_rows}</tbody></table>
 <p class="small">AI4 baseline V0, n≈100; не primary, пороги совпадают с корневым PASSPORT.md.</p>
 
-<h2>7.1. Выводы-гипотезы</h2>
+<h2>7.1. Мета-анализ: активность и ИМТ</h2>
+<p class="small">Fisher-z, fixed и DerSimonian–Laird random effects. Шкалы разные; сравнение косвенное.</p>
+<img src="data:image/png;base64,{figs['meta']}" alt="Forest plot">
+<table><thead><tr><th>Массив</th><th>n</th><th>r</th><th>95% CI</th></tr></thead><tbody>{meta_rows}</tbody></table>
+<p class="small">Fixed: r = {meta['fixed']['r']:.3f} ({meta['fixed']['ci_low']:.3f}–{meta['fixed']['ci_high']:.3f}); Random: r = {meta['random']['r']:.3f} ({meta['random']['ci_low']:.3f}–{meta['random']['ci_high']:.3f}). Q = {meta['q']:.2f}, p(Q) = {meta['p_q']:.3f}, I² = {meta['i2']:.0f}%, τ² = {meta['tau2']:.4f}.</p>
+
+<h2>8. Выводы-гипотезы</h2>
 <ul>
 <li>Питание — точечно самый сильный блок привычек, но 95% CI блоков пересекаются, поэтому ранг не устойчив.</li>
 <li>Стресс-прокси (PHQ-9) имеет OR выше 1, но CI включает 1: направление не определено.</li>
@@ -2298,7 +2619,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 </ul>
 <p class="small"><b>Как это помогает:</b> работа сужает пространство гипотез — показывает, какие блоки и когорты проверять в первую очередь, и честно фиксирует, где 95% CI не позволяет утверждать направление. Это основа для продольного исследования и профилактики, а не готовая рекомендация.</p>
 
-<h2>8. Ограничения</h2>
+<h2>9. Ограничения</h2>
 <ul>
 <li>Наблюдательные данные: ассоциации, не причинные эффекты; конфаундеры и обратная причинность.</li>
 <li>NHANES: один 24-ч дневник, самоотчёт о сне; PHQ-9 — прокси дистресса, не шкала стресса.</li>
@@ -2308,8 +2629,8 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <li><b>Перенос на другие популяции не проверен.</b> В демонстрационном наборе MIPT-12 было 374 человека; здесь NHANES n = {primary['n_model']:,} — другая выборка и другое измерение, поэтому абсолютные числа не переносятся.</li>
 </ul>
 
-<h2>9. Воспроизводимость и проверка</h2>
-<p class="small">Seed = {SEED}; pandas {pd.__version__}, numpy {np.__version__}, scikit-learn {__import__('sklearn').__version__}. Запуск: <code>python analysis.py</code>. Данные: <code>data/fetch.py</code>; хеши выше и в паспорте. Артефакты: <code>out/metrics.json</code>, <code>out/factors.csv</code>, <code>out/feature_map.json</code>. Заморозка КТ-2: <code>data/processed/nhanes_freeze.json</code> (n = {freeze['n']:,}).</p>
+<h2>10. Воспроизводимость и проверка</h2>
+<p class="small">Seed = {SEED}; pandas {pd.__version__}, numpy {np.__version__}, scikit-learn {__import__('sklearn').__version__}. Запуск: <code>python analysis.py</code>. Данные: <code>data/fetch.py</code>; хеши выше и в паспорте. Артефакты: <code>out/metrics.json</code>, <code>out/factors.csv</code>, <code>out/harmonisation.csv</code>, <code>out/notebook_run.json</code>, <code>out/figures/</code>. Заморозка КТ-2: <code>data/processed/nhanes_freeze.json</code> (n = {freeze['n']:,}).</p>
 <p class="small">ML-A handover: <code>handover/CARD.md</code>, <code>handover/contract.json</code>, <code>handover/model.joblib</code>.</p>
 {checker_html}
 <p class="small">Оценку за практику ставит человек; checker проверяет только соответствие рубрике.</p>
@@ -2345,6 +2666,15 @@ def main():
     print("AI4FoodDB…")
     ai4 = external_ai4food()
 
+    print("Мета-анализ активности…")
+    meta = fisher_meta(
+        [
+            {"dataset": "NHANES 2017–2018", **primary["activity_bmi"]},
+            {"dataset": "BRFSS 2024", **brfss["activity_bmi"]},
+            {"dataset": "AI4FoodDB", **ai4["activity_bmi"]},
+        ]
+    )
+
     runtime_seconds = time.perf_counter() - t0
 
     print("Handover ML-B…")
@@ -2360,6 +2690,7 @@ def main():
         "ai4food": ai4,
         "eda": eda,
         "clusters": clusters,
+        "meta": meta,
         "freeze": freeze,
     }
 
@@ -2390,7 +2721,8 @@ def main():
             "n_model": primary["n_model"],
             "events": primary["events"],
             "prevalence": primary["prevalence"],
-            "duplicates": 0,
+            "duplicates": prep["duplicates"],
+            "duplicates_model": prep["duplicates_model"],
         },
         "cleaning": {
             "steps": prep["steps"],
@@ -2434,6 +2766,8 @@ def main():
         "traditional": trad,
         "eda": eda,
         "clusters": clusters["summary"],
+        "harmonisation": HARMONISATION,
+        "meta_analysis": meta,
         "external_checks": {"brfss": brfss, "ai4fooddb": ai4},
         "ml_a": handover,
         "kt2_freeze": {
@@ -2463,8 +2797,40 @@ def main():
         metrics["ml_b"] = build_mlb_metrics(
             json.loads(mlb_stability_path.read_text(encoding="utf-8"))
         )
+    pd.DataFrame(HARMONISATION).to_csv(
+        OUT / "harmonisation.csv", index=False, encoding="utf-8-sig"
+    )
     (OUT / "metrics.json").write_text(
         json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+    notebook_run = {
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "python": sys.version.split()[0],
+        "pandas": pd.__version__,
+        "numpy": np.__version__,
+        "scikit-learn": __import__("sklearn").__version__,
+        "seed": SEED,
+        "n_raw": prep["n_raw"],
+        "n_clean": int(len(prep["clean"])),
+        "n_model": primary["n_model"],
+        "events": primary["events"],
+        "target": "obesity (BMI >= 30)",
+        "auc_test": primary["model"]["roc_auc"],
+        "auc_ci": primary["model"]["auc_ci"],
+        "cv_mean": primary["cv_mean"],
+        "clusters": {"k": clusters["summary"]["k"], "silhouette": clusters["summary"]["silhouette"]},
+        "meta": {
+            "i2": meta["i2"],
+            "fixed": meta["fixed"],
+            "random": meta["random"],
+        },
+        "meta_i2": meta["i2"],
+        "figures": sorted(p.name for p in FIG_DIR.glob("*.png")),
+        "artifacts": ["out/metrics.json", "out/factors.csv", "out/harmonisation.csv", "report/report.html"],
+    }
+    (OUT / "notebook_run.json").write_text(
+        json.dumps(notebook_run, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
     write_feature_map(prep)

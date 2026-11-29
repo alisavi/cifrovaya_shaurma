@@ -21,6 +21,8 @@ from scipy.stats import (
     mannwhitneyu,
     spearmanr,
 )
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
 
 # Human labels used in tables and figures.
 LABELS = {
@@ -287,6 +289,35 @@ def chi_square_table(df: pd.DataFrame) -> list[dict]:
     return rows
 
 
+def pca_analysis(df: pd.DataFrame, features: Iterable[str] = NUMERIC) -> dict:
+    """PCA on complete rows: explained variance and PC1/PC2 loadings."""
+    cols = [f for f in features if f in df]
+    d = df[cols].dropna()
+    if len(d) < 30:
+        return {"n": int(len(d)), "explained": [], "cumulative": [], "loadings": {}}
+    X = StandardScaler().fit_transform(d)
+    pca = PCA(n_components=min(5, len(cols)), random_state=42).fit(X)
+    load = pd.DataFrame(
+        pca.components_[:2].T, index=cols, columns=["PC1", "PC2"]
+    )
+    return {
+        "n": int(len(d)),
+        "features": cols,
+        "explained": [float(v) for v in pca.explained_variance_ratio_],
+        "cumulative": [
+            float(v) for v in np.cumsum(pca.explained_variance_ratio_)
+        ],
+        "loadings": {
+            k: {c: float(load.loc[k, c]) for c in ["PC1", "PC2"]}
+            for k in load.index
+        },
+        "note": (
+            "PCA на полных строках; компоненты нельзя сравнивать между "
+            "массивами, потому что наборы и шкалы переменных разные."
+        ),
+    }
+
+
 def build_eda(df: pd.DataFrame) -> dict:
     """All EDA tables in one JSON-serialisable dict."""
     return {
@@ -296,6 +327,7 @@ def build_eda(df: pd.DataFrame) -> dict:
         "kruskal": kruskal_table(df),
         "anova": anova_table(df),
         "chi_square": chi_square_table(df),
+        "pca": pca_analysis(df),
         "n": int(len(df)),
         "note": (
             "Описательная статистика и традиционные тесты на модельной выборке. "

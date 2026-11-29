@@ -1,6 +1,6 @@
 {
   "rubric": "practice-v1",
-  "checked_at": "2026-11-29T19:45:08+00:00",
+  "checked_at": "2026-11-29T20:27:23+00:00",
   "artifacts": {
     "works/w1-hab/spec.md": "ok",
     "works/w1-hab/data/PASSPORT.md": "ok",
@@ -232,7 +232,7 @@
       "status": "ok",
       "weight": 0.08,
       "evidence": [
-        "report.html существует: 1632478 байт",
+        "report.html существует: 1840085 байт",
         "секция «Традиционный способ»: найдена в HTML",
         "согласован с metrics.json / factors.csv: AUC и n модели присутствуют в отчёте"
       ],
@@ -241,7 +241,7 @@
         {
           "check": "report.html существует",
           "status": "ok",
-          "evidence": "1632478 байт"
+          "evidence": "1840085 байт"
         },
         {
           "check": "секция «Традиционный способ»",

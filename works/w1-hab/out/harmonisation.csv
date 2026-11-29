@@ -1,0 +1,7 @@
+﻿role,nhanes,brfss,ai4,comparable
+Питание,"DR1TKCAL, белки, жиры, углеводы, клетчатка, калий, вода (24-ч recall)",нет,"DS2 water_ml, daily_meals, alcohol; DS3 — фото и метки, без граммов","частично: NHANES — граммы, AI4 — вода/частота; макронутриенты не сопоставимы"
+Сон,"SLD012 (ч), SLQ120, SLQ050",нет SLEPTIM1 в кодбуке 2024,"DS2 sleep_weekdays/weekend, insomnia, somnolence; DS8 Oviedo","частично: длительность и симптомы есть, шкалы разные"
+Стресс,PHQ-9: среднее доступных пунктов (0–3),MENTHLTH: дней плохого психического здоровья,DS2 stress/anxiety/depression; DS9 DASS-21,"концептуально да, но шкалы и пороги разные"
+Активность,"MVPA (мин/нед), PAD680 (сидячее время)",_TOTINDA (бинарно),DS2 exercise; DS7 IPAQ total MET,частично: бинарно/минуты/MET — разные шкалы
+Ожирение,BMXBMI — измеренный,_BMI5 — самоотчёт,DS1 bmi_kg_m2 — измеренный,"да, с поправкой на самоотчёт в BRFSS"
+АД / пульс,BPXSY/BPXDI/BPXPLS — измеренные,нет,DS6 vital_signs — измеренные,только NHANES и AI4
