@@ -1,1 +1,11 @@
-
+# HAB-01 / w1-hab runtime
+# Python 3.12 tested; pandas 2.2.2 + numpy 1.26.4 are the reference versions.
+numpy==1.26.4
+pandas==2.2.2
+scipy==1.14.1
+scikit-learn==1.6.0
+statsmodels==0.14.4
+matplotlib==3.10.0
+joblib==1.4.2
+requests==2.32.3
+pyarrow>=15

@@ -39,6 +39,9 @@
   результат разведочный.
 - Традиционный анализ (доли, χ², простые OR) и счёт из четырёх флагов —
   в разделе «Традиционный способ» обоих отчётов.
+- EDA: описательные статистики, boxplot по статусу ожирения, Spearman-матрица,
+  Mann–Whitney U, Kruskal–Wallis, ANOVA и χ²/Cramér's V — в разделе EDA и
+  `out/metrics.json` (`eda`, `traditional`).
 
 ## Два стиля отчёта
 
@@ -63,14 +66,18 @@ python analysis.py        # очистка → baseline → логит → permu
 1 000 permutation-повторов. Результаты:
 
 - `out/metrics.json` — выборка, очистка, метрики модели, вклады блоков,
-  традиционный анализ, внешние проверки, время прогона;
+  EDA и традиционные тесты, внешние проверки, время прогона;
 - `out/factors.csv` — OR, 95% CI, направление, сила, permutation importance,
   p-value по каждому фактору;
 - `out/feature_map.json` — соответствие блоков и колонок;
 - `report/report.html` и `report/report_engineer.html` — два стиля отчёта;
+- `data/processed/nhanes_freeze.json` — КТ-2: n, события, sha256 датасета;
 - `review/report.json` — техническая проверка по
   `shared/rubric/practice-v1.json` (оценку ставит человек);
 - `review/llm_report_review.md` — журнал LLM-ревью отчёта.
+
+AI4FoodDB cleaned: `data/processed/ai4_clean.csv` — канонический
+человекочитаемый файл; `ai4_clean.parquet` — бинарная копия (нужен `pyarrow`).
 
 ## ML-A: модель и handover
 
@@ -104,7 +111,8 @@ ML-B-часть вынесена в пакет [`ml_b/`](ml_b/README.md):
 - `ml_b/data.py` — проверка контракта, хешей (включая CRLF-нормализацию) и
   отсутствия пересечения train/test по `SEQN`.
 - `ml_b/run.py` — сводный прогон и запись артефактов.
-- `ml_b/tests/` — 9 тестов на bootstrap, direction, устойчивость, хеши, график.
+- `ml_b/tests/` — 12 тестов на bootstrap, direction, устойчивость, хеши, график
+  и человекочитаемые метки факторов.
 
 ```bash
 python ml_b/run.py
@@ -124,13 +132,15 @@ ML-B — на train (n = 2 988). У `phq_mean` и `log_kcal` CI на train вк�
 works/w1-hab/
   spec.md                    вопрос, данные, метод, границы
   analysis.py                весь конвейер и генерация двух отчётов
-  notebook.ipynb             20 ячеек: паспорт → очистка → модель → факторы
+  eda.py                     описательные статистики, boxplot, корреляции, тесты
+  notebook.ipynb             22 ячейки: паспорт → очистка → модель → факторы → EDA
   requirements.txt
   ml_a/                      ML-A: контракт, Pipeline, тесты, handover
   ml_b/                      ML-B: bootstrap, устойчивость, тесты
   handover/                  модель, test set, contract, CARD, KT-3, ML-B артефакты
   data/PASSPORT.md           источники, лицензии, единицы, sha256
   data/fetch.py              воспроизводимая загрузка
+  data/processed/            КТ-2 freeze: nhanes_freeze.json
   out/                       итоговые артефакты
   report/report.html         яркая версия
   report/report_engineer.html инженерная версия

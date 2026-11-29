@@ -55,6 +55,7 @@ from sklearn.model_selection import cross_val_score, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+from eda import build_eda
 from ml_a.config import N_BOOT, N_PERM, SEED, TEST_SIZE
 from ml_a.handover import write_handover
 from ml_a.pipeline import (
@@ -860,6 +861,55 @@ def write_feature_map(prep):
     )
 
 
+def write_freeze(prep, primary):
+    """KT-2: freeze the NHANES model dataset with a full sha256 manifest."""
+    out = ROOT / "data" / "processed"
+    out.mkdir(parents=True, exist_ok=True)
+    files = {}
+    for rel in ["handover/model_dataset.csv", "handover/test_set.csv"]:
+        p = ROOT / rel
+        if p.exists():
+            files[p.name] = {
+                "sha256": sha256_file(p),
+                "bytes": int(p.stat().st_size),
+            }
+    payload = {
+        "dataset": "NHANES 2017-2018 model dataset (complete-case)",
+        "frozen_at": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "source": "https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2017",
+        "license": "Public domain (U.S. Government work)",
+        "n": int(len(prep["model"])),
+        "events": int(primary["events"]),
+        "prevalence": float(primary["prevalence"]),
+        "features": list(prep["features"]),
+        "blocks": {
+            block: [f for f in prep["features"] if prep["block_map"][f] == block]
+            for block in ["питание", "сон", "стресс", "активность", "контроль"]
+        },
+        "split": {
+            "test_size": TEST_SIZE,
+            "seed": SEED,
+            "n_train": int(primary["n_train"]),
+            "n_test": int(primary["n_test"]),
+            "test_events": int(primary["test_events"]),
+        },
+        "cleaning": {
+            "imputation": "none (complete-case); no mean/median filling",
+            "steps": prep["steps"],
+            "outlier_rules": prep["outliers"],
+        },
+        "files": files,
+        "note": (
+            "Заморозка КТ-2: датасет не редактируется после этой даты. "
+            "Любое изменение — новая версия с новым sha256."
+        ),
+    }
+    (out / "nhanes_freeze.json").write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    return payload
+
+
 def write_passport():
     paths = [
         RAW / "nhanes" / "DEMO_J.xpt",
@@ -980,6 +1030,32 @@ NHANES (2017–2018 vs 2021–2023 в корневом паспорте) — и�
 - AI4FoodDB: n=100, интервенционная выборка с избыточной массой тела,
   нет макронутриентов в DS3 (только изображения и метки).
 - Все результаты — гипотезы для дальнейших исследований.
+
+## 7. EDA и традиционные тесты
+
+- Описательные статистики: n, пропуски, медиана (IQR), среднее ± SD, мин–макс.
+- Boxplot: распределения привычек по статусу ожирения (1–99 % для отображения;
+  тесты — на полных данных).
+- Корреляционная матрица: Spearman по привычкам, контролю, ИМТ и ожирению.
+- Mann–Whitney U: каждый непрерывный признак в группах «ожирение / нет»;
+  размер эффекта — rank-biserial.
+- Kruskal–Wallis: признак по группам образования (непараметрический ANOVA).
+- ANOVA: средний ИМТ по группам сна, активности, стресса, клетчатки и
+  образования.
+- χ² и Cramér's V: категориальные контроли против ожирения.
+- p-значения не корректированы на множественные сравнения; это разведочный
+  анализ, а не подтверждающая проверка. Результаты — в `out/metrics.json`
+  (`eda`, `traditional`) и в обоих отчётах.
+
+## 8. КТ-2: заморозка
+
+- `data/processed/nhanes_freeze.json` — дата, n, события, sha256
+  `handover/model_dataset.csv` и `handover/test_set.csv`, split, seed, правила
+  очистки.
+- `data/processed/manifest.json` — AI4FoodDB cleaned: shape 100 × 105,
+  target rates, полные sha256 CSV и parquet.
+- После заморозки датасет не редактируется; изменение — новая версия с новым
+  хешем.
 """
     (ROOT / "data" / "PASSPORT.md").write_text(text, encoding="utf-8")
 
@@ -995,7 +1071,7 @@ def fig_b64(fig):
     return base64.b64encode(buf.getvalue()).decode()
 
 
-def make_figures(primary, trad, factors=None):
+def make_figures(primary, trad, factors=None, eda=None):
     # block importance
     blocks = primary["blocks"]
     names = ["Питание", "Сон", "Стресс", "Активность", "Контроль"]
@@ -1119,7 +1195,81 @@ def make_figures(primary, trad, factors=None):
     fig.tight_layout()
     f_dist = fig_b64(fig)
 
-    return {"blocks": f_blocks, "forest": f_forest, "trad": f_trad, "roc": f_roc, "dist": f_dist}
+    # EDA: boxplots by obesity status
+    d = primary["df"]
+    box_feats = [
+        ("log_pota", "Калий, лог(мг/день)"),
+        ("log_fiber", "Клетчатка, лог(г/день)"),
+        ("log_fat", "Жиры, лог(г/день)"),
+        ("SLD012", "Сон, ч/ночь"),
+        ("phq_mean", "Стресс PHQ-9, 0–3"),
+        ("sed", "Сидячее время, мин/день"),
+        ("log_mvpa", "MVPA, лог(мин/нед)"),
+        ("log_kcal", "Калории, лог(ккал/день)"),
+    ]
+    fig, axes = plt.subplots(2, 4, figsize=(14, 6.4))
+    for ax, (col, title) in zip(axes.ravel(), box_feats):
+        if col not in d:
+            ax.axis("off")
+            continue
+        g0 = d.loc[d["obesity"] == 0, col].dropna()
+        g1 = d.loc[d["obesity"] == 1, col].dropna()
+        # clip for display only; the test uses the full data
+        lo = min(g0.quantile(0.01), g1.quantile(0.01))
+        hi = max(g0.quantile(0.99), g1.quantile(0.99))
+        bp = ax.boxplot(
+            [g0.clip(lo, hi), g1.clip(lo, hi)],
+            tick_labels=["нет", "есть"],
+            patch_artist=True,
+            widths=0.6,
+            showfliers=False,
+            medianprops={"color": "#b03a2e", "lw": 1.4},
+        )
+        for patch, color in zip(bp["boxes"], ["#8fb8d6", "#e2b07a"]):
+            patch.set_facecolor(color)
+            patch.set_alpha(0.85)
+        ax.set_title(title, fontsize=9)
+        ax.set_xlabel("ожирение", fontsize=8)
+        ax.tick_params(labelsize=8)
+        ax.grid(axis="y", alpha=0.2)
+    fig.suptitle("EDA: распределения привычек по статусу ожирения (1–99%)")
+    fig.tight_layout()
+    f_box = fig_b64(fig)
+
+    # EDA: Spearman correlation heatmap
+    corr_cols = [
+        "log_kcal", "log_prot", "log_fat", "log_carb", "log_fiber",
+        "log_pota", "log_water", "SLD012", "SLQ120", "phq_mean",
+        "log_mvpa", "sed", "RIDAGEYR", "BMXBMI", "obesity",
+    ]
+    corr_cols = [c for c in corr_cols if c in d]
+    corr = d[corr_cols].corr(method="spearman")
+    fig, ax = plt.subplots(figsize=(10, 8))
+    im = ax.imshow(corr.values, cmap="RdBu_r", vmin=-1, vmax=1)
+    ax.set_xticks(range(len(corr_cols)))
+    ax.set_yticks(range(len(corr_cols)))
+    ax.set_xticklabels(corr_cols, rotation=90, fontsize=8)
+    ax.set_yticklabels(corr_cols, fontsize=8)
+    for i in range(len(corr_cols)):
+        for j in range(len(corr_cols)):
+            v = corr.values[i, j]
+            if np.isfinite(v):
+                ax.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=6,
+                        color="white" if abs(v) > 0.55 else "#222")
+    fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04, label="Spearman ρ")
+    ax.set_title("Корреляционная матрица (Spearman): привычки, контроль, ИМТ")
+    fig.tight_layout()
+    f_corr = fig_b64(fig)
+
+    return {
+        "blocks": f_blocks,
+        "forest": f_forest,
+        "trad": f_trad,
+        "roc": f_roc,
+        "dist": f_dist,
+        "box": f_box,
+        "corr": f_corr,
+    }
 
 
 def load_mlb_factors(fallback: pd.DataFrame):
@@ -1150,12 +1300,14 @@ def build_report(results, checker=None, runtime_seconds=None):
     prep = results["prep"]
     brfss = results["brfss"]
     ai4 = results["ai4food"]
+    eda = results["eda"]
+    freeze = results["freeze"]
 
     report_factors, stability = load_mlb_factors(primary["factors"])
     mlb_canonical = report_factors is not None
     if report_factors is None:
         report_factors = primary["factors"]
-    figs = make_figures(primary, trad, factors=report_factors)
+    figs = make_figures(primary, trad, factors=report_factors, eda=eda)
 
     f = report_factors
     main = f[f["block"].isin(["питание", "сон", "стресс", "активность"])].copy()
@@ -1257,6 +1409,43 @@ def build_report(results, checker=None, runtime_seconds=None):
         f"<tr><td>{ai4_label_ru.get(k, k)}</td><td>{v['n']}</td>"
         f"<td>{v['event_rate']*100:.1f}%</td><td>{v['threshold']}</td></tr>"
         for k, v in ai4["v0_labels"].items()
+    )
+
+    def pfmt(p):
+        return "&lt;0.001" if p < 0.001 else f"{p:.3f}"
+
+    desc_rows = "\n".join(
+        f"<tr><td>{esc(r['label'])}</td><td>{r['n']}</td><td>{r['missing_pct']:.1f}%</td>"
+        f"<td>{r['median']:.2f} ({r['q1']:.2f}–{r['q3']:.2f})</td>"
+        f"<td>{r['mean']:.2f} ± {r['sd']:.2f}</td>"
+        f"<td>{r['min']:.2f} – {r['max']:.2f}</td></tr>"
+        for r in eda["descriptive"]
+    )
+    spear_rows = "\n".join(
+        f"<tr><td>{esc(r['label'])}</td><td>{r['rho_bmi']:.3f}</td><td>{pfmt(r['p_bmi'])}</td>"
+        f"<td>{r['rho_obesity']:.3f}</td><td>{pfmt(r['p_obesity'])}</td></tr>"
+        for r in eda["spearman"]
+    )
+    chi_rows = "\n".join(
+        f"<tr><td>{esc(r['label'])}</td><td>{r['n']}</td><td>{r['chi2']:.2f}</td>"
+        f"<td>{pfmt(r['p'])}</td><td>{r['cramers_v']:.3f}</td></tr>"
+        for r in eda["chi_square"]
+    )
+    mw_rows = "\n".join(
+        f"<tr><td>{esc(r['label'])}</td><td>{r['median_nonobese']:.2f}</td>"
+        f"<td>{r['median_obese']:.2f}</td><td>{r['median_diff']:+.2f}</td>"
+        f"<td>{r['rank_biserial']:+.3f}</td><td>{pfmt(r['p'])}</td></tr>"
+        for r in eda["mann_whitney"]
+    )
+    kw_rows = "\n".join(
+        f"<tr><td>{esc(r['label'])}</td><td>{r['n']}</td><td>{r['n_groups']}</td>"
+        f"<td>{r['h']:.2f}</td><td>{pfmt(r['p'])}</td></tr>"
+        for r in eda["kruskal"]
+    )
+    anova_rows = "\n".join(
+        f"<tr><td>{esc(r['comparison'])}</td><td>{r['n']}</td><td>{r['n_groups']}</td>"
+        f"<td>{r['f']:.2f}</td><td>{pfmt(r['p'])}</td></tr>"
+        for r in eda["anova"]
     )
 
     checker_html = ""
@@ -1431,6 +1620,22 @@ li {{ margin:4px 0; }}
 </div>
 
 <div class="card">
+  <h2>2.1. EDA: описательные статистики, boxplot, корреляции</h2>
+  <p>Ниже — разведочный анализ <b>до</b> модели на выборке после очистки (n = {eda['n']:,}; до complete-case). Распределения, разброс по группам ожирения и корреляционная матрица. Тесты не корректированы на множественные сравнения; это описательный шаг, а не подтверждающая проверка.</p>
+  <h3>Описательные статистики</h3>
+  <table><thead><tr><th>Переменная</th><th>n</th><th>Пропуски</th><th>Медиана (IQR)</th><th>Среднее ± SD</th><th>Мин – макс</th></tr></thead><tbody>{desc_rows}</tbody></table>
+  <img src="data:image/png;base64,{figs['box']}" alt="Boxplot привычек по статусу ожирения">
+  <p class="small muted">Boxplot: 1–99% для отображения, тесты — на полных данных. Красная линия — медиана.</p>
+  <img src="data:image/png;base64,{figs['corr']}" alt="Корреляционная матрица">
+  <p class="small muted">Spearman: устойчив к выбросам и нелинейности; ИМТ и ожирение включены для ориентира.</p>
+  <h3>Корреляции с ИМТ и ожирением</h3>
+  <table><thead><tr><th>Переменная</th><th>ρ с ИМТ</th><th>p</th><th>ρ с ожирением</th><th>p</th></tr></thead><tbody>{spear_rows}</tbody></table>
+  <h3>Связь категориальных контролей с ожирением</h3>
+  <table><thead><tr><th>Переменная</th><th>n</th><th>χ²</th><th>p</th><th>Cramér's V</th></tr></thead><tbody>{chi_rows}</tbody></table>
+  <div class="note">Корреляции и χ² не учитывают конфаундеры. Например, возраст связан и с ИМТ, и с привычками, поэтому «сырая» связь может исчезнуть в модели.</div>
+</div>
+
+<div class="card">
   <h2>3. Четыре блока признаков</h2>
   <table>
     <thead><tr><th>Блок</th><th>Признаки</th><th>Смысл</th></tr></thead>
@@ -1495,6 +1700,11 @@ li {{ margin:4px 0; }}
   <p>До ML ту же задачу решали бы таблицами сопряжённости: сравнивали долю ожирения в группах по одному фактору, считали простой OR и χ². Ниже — именно такой анализ, без поправок и взаимодействий.</p>
   <table><thead><tr><th>Фактор</th><th>Сравнение</th><th>Ожирение в группе</th><th>Ожирение в референсе</th><th>OR (95% CI)</th><th>p</th></tr></thead><tbody>{trad_rows}</tbody></table>
   <img src="data:image/png;base64,{figs['trad']}" alt="Традиционный анализ">
+  <h3>Непараметрические тесты и ANOVA</h3>
+  <p class="small">Mann–Whitney U сравнивает распределение признака у людей с ожирением и без; rank-biserial — размер эффекта (положительный = выше в группе ожирения). Kruskal–Wallis — непараметрический аналог ANOVA по группам образования. ANOVA — сравнение среднего ИМТ по клинически осмысленным группам.</p>
+  <table><thead><tr><th>Признак</th><th>Медиана, нет ожирения</th><th>Медиана, ожирение</th><th>Разница</th><th>Rank-biserial</th><th>p (Mann–Whitney)</th></tr></thead><tbody>{mw_rows}</tbody></table>
+  <table><thead><tr><th>Признак</th><th>n</th><th>Групп</th><th>H</th><th>p (Kruskal–Wallis)</th></tr></thead><tbody>{kw_rows}</tbody></table>
+  <table><thead><tr><th>Сравнение</th><th>n</th><th>Групп</th><th>F</th><th>p (ANOVA)</th></tr></thead><tbody>{anova_rows}</tbody></table>
   <h3>Счёт неблагоприятных признаков</h3>
   <p>Складываем четыре флага: низкая клетчатка, сон &lt;7 ч, PHQ-9 ≥1, активность &lt;150 мин/нед.</p>
   <table><thead><tr><th>Число флагов</th><th>n</th><th>Ожирение</th></tr></thead><tbody>{score_rows}</tbody></table>
@@ -1557,7 +1767,7 @@ li {{ margin:4px 0; }}
 <div class="card">
   <h2>11. Воспроизводимость и проверка</h2>
   <p>Seed = {SEED}; версии: pandas {pd.__version__}, numpy {np.__version__}, scikit-learn {__import__('sklearn').__version__}. Запуск: <code>python analysis.py</code>. Данные: <code>data/fetch.py</code> / <code>data/fetch.sh</code>; хеши — в паспорте.</p>
-  <p>Артефакты: <code>out/metrics.json</code>, <code>out/factors.csv</code>, <code>out/feature_map.json</code>, <code>report/report.html</code>.</p>
+  <p>Артефакты: <code>out/metrics.json</code>, <code>out/factors.csv</code>, <code>out/feature_map.json</code>, <code>report/report.html</code>. Заморозка КТ-2: <code>data/processed/nhanes_freeze.json</code> (n = {freeze['n']:,}, sha256 датасета).</p>
   <p class="small">ML-A handover для ML-B: <code>handover/CARD.md</code>, <code>handover/contract.json</code>, <code>handover/model.joblib</code>.</p>
   <p>Инженерная версия того же результата: <a href="report_engineer.html">report/report_engineer.html</a>.</p>
   <h3>Проверка через LLM</h3>
@@ -1577,6 +1787,8 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
     prep = results["prep"]
     brfss = results["brfss"]
     ai4 = results["ai4food"]
+    eda = results["eda"]
+    freeze = results["freeze"]
 
     report_factors, stability = load_mlb_factors(primary["factors"])
     if report_factors is None:
@@ -1651,6 +1863,39 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
     score_rows = "\n".join(
         f"<tr><td>{s['score']}</td><td>{s['n']}</td><td>{s['obesity_pct']:.0f}%</td></tr>"
         for s in trad["score"]
+    )
+    desc_rows = "\n".join(
+        f"<tr><td>{esc(r['label'])}</td><td>{r['n']}</td><td>{r['missing_pct']:.1f}%</td>"
+        f"<td>{r['median']:.2f} ({r['q1']:.2f}–{r['q3']:.2f})</td>"
+        f"<td>{r['mean']:.2f} ± {r['sd']:.2f}</td>"
+        f"<td>{r['min']:.2f} – {r['max']:.2f}</td></tr>"
+        for r in eda["descriptive"]
+    )
+    spear_rows = "\n".join(
+        f"<tr><td>{esc(r['label'])}</td><td>{r['rho_bmi']:.3f}</td><td>{phtml(r['p_bmi'])}</td>"
+        f"<td>{r['rho_obesity']:.3f}</td><td>{phtml(r['p_obesity'])}</td></tr>"
+        for r in eda["spearman"]
+    )
+    chi_rows = "\n".join(
+        f"<tr><td>{esc(r['label'])}</td><td>{r['n']}</td><td>{r['chi2']:.2f}</td>"
+        f"<td>{phtml(r['p'])}</td><td>{r['cramers_v']:.3f}</td></tr>"
+        for r in eda["chi_square"]
+    )
+    mw_rows = "\n".join(
+        f"<tr><td>{esc(r['label'])}</td><td>{r['median_nonobese']:.2f}</td>"
+        f"<td>{r['median_obese']:.2f}</td><td>{r['median_diff']:+.2f}</td>"
+        f"<td>{r['rank_biserial']:+.3f}</td><td>{phtml(r['p'])}</td></tr>"
+        for r in eda["mann_whitney"]
+    )
+    kw_rows = "\n".join(
+        f"<tr><td>{esc(r['label'])}</td><td>{r['n']}</td><td>{r['n_groups']}</td>"
+        f"<td>{r['h']:.2f}</td><td>{phtml(r['p'])}</td></tr>"
+        for r in eda["kruskal"]
+    )
+    anova_rows = "\n".join(
+        f"<tr><td>{esc(r['comparison'])}</td><td>{r['n']}</td><td>{r['n_groups']}</td>"
+        f"<td>{r['f']:.2f}</td><td>{phtml(r['p'])}</td></tr>"
+        for r in eda["anova"]
     )
     steps_rows = "\n".join(
         f"<tr><td>{s['step']}</td><td>{s['n']:,}</td><td>{s['removed']:,}</td></tr>".replace(",", " ")
@@ -1749,6 +1994,14 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <table><thead><tr><th>Переменная</th><th>Правило выброса</th><th>Удалено</th></tr></thead><tbody>{outlier_rows}</tbody></table>
 <p class="small">Средним/медианой не заполняли; для модели — complete-case. Итог: {prep['n_raw']:,} → {primary['n_model']:,}; событий {primary['events']:,} ({primary['prevalence']*100:.1f}%). Дубликатов по SEQN нет.</p>
 
+<h2>2.1. EDA: описательные статистики и корреляции</h2>
+<table><thead><tr><th>Переменная</th><th>n</th><th>Пропуски</th><th>Медиана (IQR)</th><th>Среднее ± SD</th><th>Мин – макс</th></tr></thead><tbody>{desc_rows}</tbody></table>
+<img src="data:image/png;base64,{figs['box']}" alt="Boxplot">
+<img src="data:image/png;base64,{figs['corr']}" alt="Корреляции">
+<table><thead><tr><th>Переменная</th><th>ρ с ИМТ</th><th>p</th><th>ρ с ожирением</th><th>p</th></tr></thead><tbody>{spear_rows}</tbody></table>
+<table><thead><tr><th>Переменная</th><th>n</th><th>χ²</th><th>p</th><th>Cramér's V</th></tr></thead><tbody>{chi_rows}</tbody></table>
+<p class="small">{eda['note']}</p>
+
 <h2>3. Модель</h2>
 <table><thead><tr><th>Модель</th><th>ROC AUC</th><th>PR AUC</th><th>Accuracy</th><th>Balanced acc.</th><th>Log loss</th><th>Brier</th></tr></thead><tbody>
 {metric_row('Baseline (доля класса)', primary['baseline'])}
@@ -1775,6 +2028,10 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <h2>6. Традиционный способ</h2>
 <p class="small">Доли ожирения по группам, простой OR и χ² без поправок. Клетчатка — на 1000 ккал.</p>
 <table><thead><tr><th>Фактор</th><th>Сравнение</th><th>Ожирение в группе</th><th>Ожирение в референсе</th><th>OR (95% CI)</th><th>p</th></tr></thead><tbody>{trad_rows}</tbody></table>
+<h3>Mann–Whitney U, Kruskal–Wallis, ANOVA</h3>
+<table><thead><tr><th>Признак</th><th>Медиана, нет ожирения</th><th>Медиана, ожирение</th><th>Разница</th><th>Rank-biserial</th><th>p (MWU)</th></tr></thead><tbody>{mw_rows}</tbody></table>
+<table><thead><tr><th>Признак</th><th>n</th><th>Групп</th><th>H</th><th>p (KW)</th></tr></thead><tbody>{kw_rows}</tbody></table>
+<table><thead><tr><th>Сравнение</th><th>n</th><th>Групп</th><th>F</th><th>p (ANOVA)</th></tr></thead><tbody>{anova_rows}</tbody></table>
 <table><thead><tr><th>Число флагов</th><th>n</th><th>Ожирение</th></tr></thead><tbody>{score_rows}</tbody></table>
 <p class="small">AUC счёта = {trad['auc_score']:.3f}; логит на четырёх флагах (CV) = {trad['auc_flags_cv']:.3f}; полная модель (CV) = {trad['auc_full_cv']:.3f}.</p>
 <div class="note"><b>Стоимость.</b> Полный прогон конвейера: {runtime_txt} (измерено; 1000 bootstrap + 1000 permutation). Вручную: ~2–3 ч (оценка). Токены сессии учитывает харнес OpenCode; фактические числа — в <code>review/llm_report_review.md</code>.</div>
@@ -1808,7 +2065,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 </ul>
 
 <h2>9. Воспроизводимость и проверка</h2>
-<p class="small">Seed = {SEED}; pandas {pd.__version__}, numpy {np.__version__}, scikit-learn {__import__('sklearn').__version__}. Запуск: <code>python analysis.py</code>. Данные: <code>data/fetch.py</code>; хеши выше и в паспорте. Артефакты: <code>out/metrics.json</code>, <code>out/factors.csv</code>, <code>out/feature_map.json</code>.</p>
+<p class="small">Seed = {SEED}; pandas {pd.__version__}, numpy {np.__version__}, scikit-learn {__import__('sklearn').__version__}. Запуск: <code>python analysis.py</code>. Данные: <code>data/fetch.py</code>; хеши выше и в паспорте. Артефакты: <code>out/metrics.json</code>, <code>out/factors.csv</code>, <code>out/feature_map.json</code>. Заморозка КТ-2: <code>data/processed/nhanes_freeze.json</code> (n = {freeze['n']:,}).</p>
 <p class="small">ML-A handover: <code>handover/CARD.md</code>, <code>handover/contract.json</code>, <code>handover/model.joblib</code>.</p>
 {checker_html}
 <p class="small">Оценку за практику ставит человек; checker проверяет только соответствие рубрике.</p>
@@ -1832,6 +2089,9 @@ def main():
     print("Традиционный анализ…")
     trad = traditional(prep["model"], primary["cv_mean"])
 
+    print("EDA…")
+    eda = build_eda(prep["clean"])
+
     print("BRFSS…")
     brfss = external_brfss()
 
@@ -1842,6 +2102,8 @@ def main():
 
     print("Handover ML-B…")
     handover = write_handover(prep, primary, trad)
+    freeze = write_freeze(prep, primary)
+    print(f"  freeze: n={freeze['n']}, events={freeze['events']}")
 
     results = {
         "primary": primary,
@@ -1849,6 +2111,8 @@ def main():
         "prep": prep,
         "brfss": brfss,
         "ai4food": ai4,
+        "eda": eda,
+        "freeze": freeze,
     }
 
     # factors.csv
@@ -1920,8 +2184,16 @@ def main():
             for b in ["питание", "сон", "стресс", "активность", "контроль"]
         ],
         "traditional": trad,
+        "eda": eda,
         "external_checks": {"brfss": brfss, "ai4fooddb": ai4},
         "ml_a": handover,
+        "kt2_freeze": {
+            "path": "data/processed/nhanes_freeze.json",
+            "n": freeze["n"],
+            "events": freeze["events"],
+            "frozen_at": freeze["frozen_at"],
+            "files": freeze["files"],
+        },
         "limitations": [
             "observational data: associations, not causal effects",
             "stress is a PHQ-9 proxy, not a validated stress scale",

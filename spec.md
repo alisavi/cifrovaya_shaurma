@@ -1,87 +1,152 @@
-# spec.md — HAB-01, КТ-1 (согласовано: A, ML-A, ML-B)
+# spec.md — HAB-01, КТ-1 (рабочая версия, 2026-11-29)
 
-## Решение по блоку «Питание»: вариант C
+> **Статус.** Документ фиксирует **одно** согласованное решение по данным и
+> протоколу. Предыдущая версия от 2026-11-26 объявляла AI4FoodDB primary и
+> 70/30; это не подтверждено ML-A/ML-B и не соответствует фактической модели.
+> Ниже — исправленная версия. История изменения — в конце файла.
 
-- **Primary (все 100 участников):** DS2 `lifestyle.csv` — water_ml, daily_meals,
-  appetite, alcohol, fermented_perc, distilled_perc, meals_weekdays_out,
-  meals_weekdays_home, meals_weekend_out, meals_weekend_home.
-- **Secondary (25 участников с DS3):** агрегаты из FoodNExtDB — число приёмов
-  пищи/день, доли category (Vegetables and Fruits, Protein Sources,
-  Cereals and Legumes, Beverages, Oils and Fats), доли cooking_style
-  (Fresh, Fried, Grilled, Boiled or Steamed, Oven-Baked).
-- **НЕ используем:** ккал / Б / Ж / У / граммы — в DS3 нет данных о порциях;
-  без внешней таблицы состава (BEDCA) их не вычислить.
+## 1. Решение по primary cohort
 
-## Целевые переменные
+| Роль | Массив | n | Почему |
+|---|---|---:|---|
+| **Primary** | **NHANES 2017–2018 (cycle J)** | **3 984** | все четыре блока измерены на человеке; измеренные ИМТ, АД, пульс; 24-ч дневник питания |
+| Replication | BRFSS 2024 | 457 670 | большой независимый срез; самоотчёт; нет сна и макронутриентов |
+| External secondary | AI4FoodDB (DS1/DS2/DS6–DS9) | 100 | малая интервенционная выборка; DASS-21, Oviedo, IPAQ; только проверка направлений |
 
-| Метка | Источник | Правило | Доля «1» на baseline | Роль |
+Три массива **нельзя соединить по участникам**: нет общего идентификатора.
+Сравнение факторов идёт внутри NHANES; BRFSS и AI4FoodDB проверяют
+устойчивость направлений.
+
+**Почему не AI4FoodDB primary.** n=100, интервенционная выборка с избыточной
+массой тела, 50 % ожирения, признаки блоков доступны на разных визитах и
+частично только 50 участникам. Этого недостаточно для устойчивого ранжирования
+факторов и 95 % CI. AI4FoodDB остаётся внешней проверкой и учебным примером
+очистки/заморозки.
+
+## 2. Целевые переменные (КТ-1)
+
+| Метка | Роль | Определение | Данные | Порог |
 |---|---|---|---|---|
-| y_obesity | DS1 bmi_kg_m2 | >= 30 | 50.0 % (50/100) | primary |
-| y_hypertension | DS6 SBP/DBP | SBP >= 130 or DBP >= 80 | 54.5 % (54/99) | primary |
-| y_high_hr | DS6 heart_rate_bpm | >= 80 | 20.2 % (20/99) | primary |
-| y_sleep_disturbance | DS2 insomnia or somnolence | == 1 | 31.0 % (31/100) | primary |
+| `obesity` (`y_obesity`) | **primary** | ИМТ ≥ 30 кг/м² | NHANES — измеренный; BRFSS — самоотчёт | 30 |
+| `hypertension` (`y_hypertension`) | secondary | САД ≥130 или ДАД ≥80 или приём гипотензивных | NHANES | 130/80 |
+| `hypertension_140_90` | sensitivity | САД ≥140 или ДАД ≥90 или приём гипотензивных | NHANES | 140/90 |
+| `high_pulse_80` (`y_high_hr`) | secondary | пульс ≥80 уд/мин | NHANES | 80 |
+| `high_pulse` | sensitivity | пульс >90 уд/мин | NHANES | 90 |
+| `sleep_disorder` (`y_sleep_disturbance`) | secondary | когда-либо диагностировано нарушение сна (`SLQ050=1`) | NHANES | диагноз |
+| `sleep_disturbance_ai4` | external secondary | DS2 insomnia или somnolence | AI4FoodDB DS2 (n=100) | любой симптом |
 
-Baseline = V0 для DS1/DS6; для DS2 — единственная строка на участника;
-для DS3 — агрегат за ~14-дневное окно (к какому визиту относится — фиксируем
-в протоколе: окно DS3 соответствует периоду интервенции, связываем с V0/V2
-по `id`, без точной привязки к визиту).
+**AI4FoodDB baseline V0 (n≈100):** ожирение 50.0 %, гипертензия 54.5 %,
+пульс ≥80 20.2 %, insomnia/somnolence 31.0 %. Эти цифры относятся **только**
+к AI4FoodDB и не переносятся на NHANES.
 
-## 4 блока признаков
+## 3. Четыре блока признаков — NHANES primary
 
-**Общий принцип:** DS2 — «ядро» всех четырёх блоков, доступно 100 участникам
-на baseline. DS7 / DS8 / DS9 / DS3 — «обогащение» для подвыборки
-(group 2 — 50 участников для DS7/DS8/DS9; DS3 — 25 участников).
-Признаки с 50 % пропусков ML-A обрабатывает через импутацию в Pipeline,
-ML-B отдельно проверяет устойчивость важности на подвыборке group 2.
+| Блок | Колонки | Смысл |
+|---|---|---|
+| Питание | `log_kcal`, `log_prot`, `log_fat`, `log_carb`, `log_fiber`, `log_pota`, `log_water` | энергия, макронутриенты, клетчатка, калий (прокси овощей/фруктов), вода |
+| Сон | `SLD012`, `SLQ120`, `SLQ050` | длительность, восстановление, диагноз нарушения сна |
+| Стресс | `phq_mean` | средний балл доступных пунктов PHQ-9 (0–3), прокси дистресса |
+| Активность | `log_mvpa`, `sed` | MVPA (мин/нед), сидячее время (мин/день) |
+| Контроль | `RIDAGEYR`, `RIAGENDR`, `RIDRETH1`, `DMDEDUC2`, `SMQ020` | возраст, пол, раса, образование, курение |
 
-### Питание (primary — DS2, secondary — DS3)
-**DS2 (primary, 100 участников):** water_ml, daily_meals (ordinal-encode),
-appetite, alcohol (ordinal), fermented_perc, distilled_perc,
-meals_weekdays_out, meals_weekdays_home, meals_weekend_out,
-meals_weekend_home.
-**DS3 (secondary, 25 участников):** meals_per_day, food_window_hours,
-share_vegetables_fruits, share_protein, share_cereals, share_beverages,
-share_oils_fats, share_fresh, share_fried, share_grilled.
+ИМТ (`BMXBMI`) — target, не признак. Точное соответствие колонок —
+`works/w1-hab/out/feature_map.json`.
 
-### Сон (primary — DS2, secondary — DS8 Oviedo)
-**DS2 (primary, 100 участников):** sleep_weekdays, sleep_weekend,
-insomnia, somnolence.
-**DS8 Oviedo (secondary, 50 участников group 2):** insomnia_score,
-somnolence_score, total_score, 6a_hours_sleep — только visit 0 (бывший V1).
+## 4. AI4FoodDB — external secondary (не primary)
 
-### Стресс (primary — DS2, secondary — DS9 DASS-21)
-**DS2 (primary, 100 участников):** stress, anxiety, depression (бинарные).
-**DS9 DASS-21 (secondary, 50 участников group 2):** stress_score,
-anxiety_score, depression_score, total_score — только visit 0 (бывший V1).
+Блоки AI4FoodDB описаны для внешней проверки; они **не** участвуют в основной
+модели и не определяют ранжирование факторов.
 
-### Активность (primary — DS2, secondary — DS7 IPAQ)
-**DS2 (primary, 100 участников):** exercise (ordinal-encode).
-**DS7 IPAQ (secondary, 50 участников group 2):** total_met,
-categorical_score (ordinal), vigorous_met, moderate_met, walking_met —
-только visit 0 (бывший V1).
+| Блок | Primary (DS2, 100 участников) | Secondary (подвыборка) |
+|---|---|---|
+| Питание | water_ml, daily_meals, appetite, alcohol, fermented_perc, distilled_perc, meals_weekdays_out/home, meals_weekend_out/home | DS3/FoodNExtDB: число приёмов, доли category и cooking_style (25 участников) |
+| Сон | sleep_weekdays, sleep_weekend, insomnia, somnolence | DS8 Oviedo: insomnia_score, somnolence_score, total_score (50 участников) |
+| Стресс | stress, anxiety, depression (бинарные) | DS9 DASS-21: stress/anxiety/depression/total score (50 участников) |
+| Активность | exercise (ordinal) | DS7 IPAQ: total_met, categorical_score, vigorous/moderate/walking MET (50 участников) |
 
-## Протокол ML-A → ML-B
+**Ограничения AI4FoodDB:** DS3 не содержит ккал/Б/Ж/У в граммах — только
+изображения и метки; без внешней таблицы состава (BEDCA) макронутриенты не
+вычислить. DS7/DS8/DS9 на baseline доступны только 50 участникам (group 2).
+`fermented_perc`/`distilled_perc` — 35 % NaN (непьющие).
 
-- Метрика: ROC AUC на test; stratified split 70/30, seed=42.
-- Один fit на train; Pipeline (импутация → масштабирование → логрегрессия)
-  целиком fit'ится на train, transform — на test.
-- Permutation importance агрегируется по 4 блокам (среднее по признакам блока).
-- ML-B получает: модель, test-набор, код importance, seed, протокол агрегации.
-- DS3-secondary: отдельная модель на 25 участниках; результаты — только как
-  проверка направления связей, не для финального ранжирования факторов.
+## 5. Протокол ML-A → ML-B
 
-## Ограничения (зафиксировано на КТ-1)
+| Параметр | Значение |
+|---|---|
+| Seed | 42 |
+| Split | 75/25, stratify, 2 988 train / 996 test |
+| Метрика | ROC AUC (дополнительно PR AUC, Brier, log loss) |
+| Модель | L2-логистическая регрессия, `max_iter=2000` |
+| Preprocessing | `StandardScaler` (числа) + `OneHotEncoder(drop="first")` (категории) внутри Pipeline; fit только на train |
+| Пропуски | **complete-case**, без заполнения средним/медианой |
+| Важность | permutation importance на test, 1 000 повторов; отдельно признаки и **joint block permutation** (перемешивается весь блок) |
+| CI | bootstrap 1 000 ресэмплов; канонические OR/CI — **train-only** (n=2 988), test исключён |
+| Устойчивость | ML-B: 20 seed’ов, 200 подвыборок 80 %, 5-fold CV, сравнение ранжирования |
+| Выход | `out/metrics.json`, `out/factors.csv`, `handover/`, `report/report.html`, `report/report_engineer.html` |
 
-1. BRFSS 2024 не содержит SLEPTIM1, АД, пульса. Цели из BRFSS — только
-   y_obesity по `_BMI5 >= 3000`. Для сна/АД/пульса BRFSS не используем.
-2. DS3 покрывает 25 из 100; ккал/Б/Ж/У из DS3 не вычисляем.
-3. Oviedo insomnia_score на baseline V1 — только 50 участников (group 2).
-4. DS3: 117 невалидных timestamp, выброс 2014-07-27, `cooking_style` NA 34.6 %
-   (структурный — напитки, свежие фрукты).
-5. DS7 (IPAQ), DS8 (Oviedo), DS9 (DASS-21) на baseline (visit 0 после
-   унификации) доступны только 50 участникам — group 2. Group 1 проходила
-   эти опросники на других визитах. В связи с этим DS7/DS8/DS9 — secondary;
-   primary-признаки блоков «Сон», «Стресс», «Активность» — из DS2.
-6. `fermented_perc` / `distilled_perc` — 35 % NaN (непьющие); ML-A обрабатывает
-   через импутацию, ML-B проверяет устойчивость без этих признаков.
-7. Связь ≠ причинность. Все выводы — гипотезы об ассоциации.
+**Важно:** «среднее permutation importance по признакам блока» и joint block
+permutation — разные величины. В проекте используется **joint block
+permutation**; цифры из старой версии spec (среднее по признакам) не
+сопоставимы с текущими.
+
+## 6. КТ-2: заморозка данных
+
+| Артефакт | Что фиксирует |
+|---|---|
+| `works/w1-hab/handover/model_dataset.csv` | 3 984 строки, 18 признаков + `obesity` + `split` |
+| `works/w1-hab/handover/test_set.csv` | 996 строк, 432 события |
+| `works/w1-hab/handover/contract.json` | seed, split, признаки, блоки, sha256, версии |
+| `works/w1-hab/data/processed/nhanes_freeze.json` | дата, n, события, sha256 датасета, seed |
+| `data/processed/ai4_clean.csv` | AI4FoodDB cleaned, 100 × 105 |
+| `data/processed/manifest.json` | AI4 shape, target rates, полный sha256, дата |
+
+Заморозка выполнена 2026-11-29. После заморозки датасет не редактируется:
+любое изменение — новая версия с новым хешем.
+
+## 7. Очистка (кратко)
+
+- Типы: `SEQN` → int; категории — коды с расшифровкой; числовые — float.
+- Пропуски: коды 7/9 → NaN; **complete-case** для модели; n до/после — в
+  `out/metrics.json` и отчёте.
+- Дубликаты: по `SEQN` нет; BRFSS — один респондент на строку.
+- Выбросы: физически невозможные значения исключены по правилам (ИМТ 10–70,
+  САД 60–250, ДАД 30–150, пульс 30–200, сон 0–16 ч, калории 400–6000).
+- Средним/медианой **не заполняем**.
+
+## 8. Границы и причинность
+
+- Наблюдательные данные: только ассоциации, не причинные эффекты.
+- Возможны конфаундеры, обратная причинность, ошибка самоотчёта.
+- NHANES: один 24-ч recall, самоотчёт о сне, PHQ-9 — прокси, не шкала стресса.
+- BRFSS и AI4FoodDB — независимые выборки, не соединяются с NHANES.
+- Результат — гипотезы для дальнейших исследований, не рекомендации.
+
+## 9. Артефакты и проверка
+
+```
+works/w1-hab/
+  spec.md
+  analysis.py            основной конвейер
+  eda.py                 EDA + традиционные тесты
+  notebook.ipynb
+  requirements.txt
+  ml_a/                  контракт, Pipeline, тесты, handover
+  ml_b/                  CI, stability, интеграция
+  handover/              модель, test set, contract, CARD, KT-3
+  data/{PASSPORT.md,fetch.py,fetch.sh,raw/,processed/}
+  out/{metrics.json,factors.csv,feature_map.json}
+  report/{report.html,report_engineer.html}
+  review/{report.json,llm_report_review.md}
+```
+
+Проверка: `python analysis.py` → `python handover/verify.py` →
+`python -m unittest discover -s ml_a/tests` → `python -m unittest discover -s ml_b/tests`
+→ `python shared/checker.py`.
+
+## 10. История изменения
+
+| Дата | Что изменилось |
+|---|---|
+| 2026-11-19 | начальная структура проекта |
+| 2026-11-26 | добавлен AI4FoodDB cleaned + manifest; root spec ошибочно объявил AI4 primary и 70/30 |
+| 2026-11-29 | исправлено: NHANES 2017–2018 primary, 75/25, complete-case, joint block permutation; AI4 — external secondary; добавлены KT-2 freeze и EDA/традиционные тесты |

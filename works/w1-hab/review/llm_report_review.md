@@ -1,9 +1,10 @@
 # LLM-ревью отчёта w1-hab
 
-- Дата: 2026-11-25
+- Дата: 2026-11-29
 - Модель: DeepSeek V4.1 Flash (OpenCode)
 - Что проверялось: `report/report.html`, `report/report_engineer.html`,
-  `out/metrics.json`, `out/factors.csv`, `data/PASSPORT.md`, `spec.md`.
+  `out/metrics.json`, `out/factors.csv`, `out/feature_map.json`,
+  `data/PASSPORT.md`, `data/processed/nhanes_freeze.json`, `spec.md`.
 - Граница: это техническая и смысловая проверка отчёта, а не оценка практики.
   Оценку ставит человек.
 
@@ -16,6 +17,10 @@
 3. Паспорт содержит ссылки, лицензии и sha256; хеши сверяются с файлами.
 4. Пропуски не заполнены средним; описан complete-case и потери.
 5. Секция «Традиционный способ» присутствует и согласована с моделью.
+6. EDA: описательные статистики, boxplot, Spearman-матрица; традиционные
+   тесты — Mann–Whitney U, Kruskal–Wallis, ANOVA, χ²/Cramér's V.
+7. КТ-2: `nhanes_freeze.json` содержит дату, n, события и sha256 датасета;
+   `data/processed/manifest.json` — полные хеши AI4 CSV/parquet.
 
 ## Что найдено и исправлено
 
@@ -39,6 +44,8 @@
 - Survey-веса NHANES/BRFSS не применялись: оценки описательные, не
   популяционные.
 - AI4FoodDB мал (n=95), его результат — разведочный.
+- EDA-тесты не корректированы на множественные сравнения; они разведочные,
+  а не подтверждающие.
 
 ## Стоимость сессии
 

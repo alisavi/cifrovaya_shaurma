@@ -1,0 +1,169 @@
+{
+  "dataset": "NHANES 2017-2018 model dataset (complete-case)",
+  "frozen_at": "2026-11-29",
+  "source": "https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2017",
+  "license": "Public domain (U.S. Government work)",
+  "n": 3984,
+  "events": 1726,
+  "prevalence": 0.43323293172690763,
+  "features": [
+    "log_kcal",
+    "log_prot",
+    "log_fat",
+    "log_carb",
+    "log_fiber",
+    "log_pota",
+    "log_water",
+    "SLD012",
+    "SLQ120",
+    "SLQ050",
+    "phq_mean",
+    "log_mvpa",
+    "sed",
+    "RIDAGEYR",
+    "RIAGENDR",
+    "RIDRETH1",
+    "DMDEDUC2",
+    "SMQ020"
+  ],
+  "blocks": {
+    "питание": [
+      "log_kcal",
+      "log_prot",
+      "log_fat",
+      "log_carb",
+      "log_fiber",
+      "log_pota",
+      "log_water"
+    ],
+    "сон": [
+      "SLD012",
+      "SLQ120",
+      "SLQ050"
+    ],
+    "стресс": [
+      "phq_mean"
+    ],
+    "активность": [
+      "log_mvpa",
+      "sed"
+    ],
+    "контроль": [
+      "RIDAGEYR",
+      "RIAGENDR",
+      "RIDRETH1",
+      "DMDEDUC2",
+      "SMQ020"
+    ]
+  },
+  "split": {
+    "test_size": 0.25,
+    "seed": 42,
+    "n_train": 2988,
+    "n_test": 996,
+    "test_events": 432
+  },
+  "cleaning": {
+    "imputation": "none (complete-case); no mean/median filling",
+    "steps": [
+      {
+        "step": "исходный файл (все возрасты)",
+        "n": 9254,
+        "removed": 0
+      },
+      {
+        "step": "возраст 20–79",
+        "n": 5142,
+        "removed": 4112
+      },
+      {
+        "step": "исключены беременные",
+        "n": 5087,
+        "removed": 55
+      },
+      {
+        "step": "надёжный 24-ч дневник питания",
+        "n": 4386,
+        "removed": 701
+      },
+      {
+        "step": "ИМТ 10–70",
+        "n": 4351,
+        "removed": 35
+      },
+      {
+        "step": "систолическое 60–250",
+        "n": 4226,
+        "removed": 125
+      },
+      {
+        "step": "диастолическое 30–150",
+        "n": 4211,
+        "removed": 15
+      },
+      {
+        "step": "пульс 30–200",
+        "n": 4211,
+        "removed": 0
+      },
+      {
+        "step": "сон 0–16 ч",
+        "n": 4180,
+        "removed": 31
+      },
+      {
+        "step": "калории 400–6000",
+        "n": 4120,
+        "removed": 60
+      },
+      {
+        "step": "complete-case по модели",
+        "n": 3984,
+        "removed": 136
+      }
+    ],
+    "outlier_rules": [
+      {
+        "variable": "BMXBMI",
+        "rule": "ИМТ 10–70",
+        "removed": 35
+      },
+      {
+        "variable": "SBP",
+        "rule": "систолическое 60–250",
+        "removed": 125
+      },
+      {
+        "variable": "DBP",
+        "rule": "диастолическое 30–150",
+        "removed": 15
+      },
+      {
+        "variable": "BPXPLS",
+        "rule": "пульс 30–200",
+        "removed": 0
+      },
+      {
+        "variable": "SLD012",
+        "rule": "сон 0–16 ч",
+        "removed": 31
+      },
+      {
+        "variable": "DR1TKCAL",
+        "rule": "калории 400–6000",
+        "removed": 60
+      }
+    ]
+  },
+  "files": {
+    "model_dataset.csv": {
+      "sha256": "cea4b68e0a62cae195ce2cb7d1ef6c091ceac2f101e048d6477340fb4950e29f",
+      "bytes": 833281
+    },
+    "test_set.csv": {
+      "sha256": "00d01864f9e3fc9aeb215691083db3a27528345482a8fc56b90538ee15f91731",
+      "bytes": 202635
+    }
+  },
+  "note": "Заморозка КТ-2: датасет не редактируется после этой даты. Любое изменение — новая версия с новым sha256."
+}

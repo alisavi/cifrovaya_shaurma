@@ -1,13 +1,16 @@
 {
-  "sha256": "8082f3aa575d00bf",
+  "dataset": "AI4FoodDB cleaned baseline V0",
+  "frozen_at": "2026-11-29",
+  "source": "https://github.com/AI4Food/AI4FoodDB",
+  "license": "CC BY-NC-ND 4.0 (research use only)",
   "shape": [
     100,
     105
   ],
   "targets": {
     "y_obesity": 0.5,
-    "y_hypertension": 0.5454545454545454,
-    "y_high_hr": 0.20202020202020202,
+    "y_hypertension": 0.545455,
+    "y_high_hr": 0.20202,
     "y_sleep_disturbance": 0.31
   },
   "n_missing_targets": {
@@ -15,5 +18,17 @@
     "y_hypertension": 1,
     "y_high_hr": 1,
     "y_sleep_disturbance": 0
-  }
+  },
+  "files": {
+    "ai4_clean.csv": {
+      "sha256": "71964ac13c9ded8edec0b8c9741c3a263c485754f35724a74898e49bd8c46fe0",
+      "bytes": 25127
+    },
+    "ai4_clean.parquet": {
+      "sha256": "8082f3aa575d00bf0e2e8af58221cd90373dcddf4c9a2189268325759fe927f8",
+      "bytes": 75815
+    }
+  },
+  "cleaning_log": "data/processed/cleaning_log.md",
+  "note": "CSV is the canonical human-readable copy; parquet is the binary copy. Both hashes are full sha256."
 }

@@ -81,6 +81,27 @@
 | `data/raw/BPXO_L.xpt` | NHANES XPORT | 7 801 × 12 | прочитан |
 | `data/raw/*.htm`, `*.HTML` | кодбуки | — | только описания, не данные |
 
+### 2.1. Лицензии, ссылки и целостность (sha256)
+
+| Источник | Ссылка | Лицензия | Файл | sha256 |
+|---|---|---|---|---|
+| AI4FoodDB | https://github.com/AI4Food/AI4FoodDB | **CC BY-NC-ND 4.0** (только исследовательское использование) | `data/raw/AI4FoodDB.zip` | `6efe8f58a5cb5ee91103b4e4c7f40ee84f5b6c0055e5cbd6e203806e496f3067` |
+| AI4FoodDB (cleaned) | — | CC BY-NC-ND 4.0 | `data/processed/ai4_clean.csv` | `71964ac13c9ded8edec0b8c9741c3a263c485754f35724a74898e49bd8c46fe0` |
+| AI4FoodDB (cleaned) | — | CC BY-NC-ND 4.0 | `data/processed/ai4_clean.parquet` | `8082f3aa575d00bf0e2e8af58221cd90373dcddf4c9a2189268325759fe927f8` |
+| BRFSS 2024 | https://www.cdc.gov/brfss/annual_data/annual_2024.html | **Public domain** (U.S. Government work) | `data/raw/extracted/LLCP2024.XPT` | `7d53cf088f858e02bcc029a51cf0408cc68f40a0ebeb02a3c0f73058aab36b1c` |
+| NHANES 2021–2023 (cycle L) | https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2021 | **Public domain** | `data/raw/DEMO_L.xpt` | хеш не зафиксирован в этой копии; см. `works/w1-hab/data/PASSPORT.md` для цикла J |
+| NHANES 2017–2018 (cycle J, модель) | https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2017 | **Public domain** | 9 XPT-модулей | полные хеши — в `works/w1-hab/data/PASSPORT.md`, §2 |
+
+**Проверка.** Хеши AI4FoodDB и BRFSS сверены с фактическими файлами; для
+NHANES 2017–2018 хеши сверяет `analysis.py` при каждом прогоне. Если файл
+отсутствует или хеш не совпадает, конвейер останавливается.
+
+**Два цикла NHANES.** Корневой паспорт описывает NHANES 2021–2023 (cycle L,
+`DEMO_L/BMX_L/BPXO_L`), а фактическая модель ML-A использует NHANES 2017–2018
+(cycle J, `*_J.xpt`). Это известное ограничение, а не подмена данных: оба
+цикла — public domain NHANES, но цифры не переносятся между циклами. Решение
+и обоснование — в корневом `spec.md`, §1.
+
 ---
 
 ## 3. AI4FoodDB
