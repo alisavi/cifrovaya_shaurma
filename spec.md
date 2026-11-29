@@ -124,6 +124,9 @@ permutation**; цифры из старой версии spec (среднее п
 ## 9. Артефакты и проверка
 
 ```
+data/
+  fetch_nhanes_l.py      загрузка + проверка sha256 NHANES 2021-2023
+  processed/             AI4FoodDB cleaned + manifest
 works/w1-hab/
   spec.md
   analysis.py            основной конвейер
@@ -139,7 +142,8 @@ works/w1-hab/
   review/{report.json,llm_report_review.md}
 ```
 
-Проверка: `python analysis.py` → `python handover/verify.py` →
+Проверка: `python data/fetch_nhanes_l.py --check` →
+`python analysis.py` → `python handover/verify.py` →
 `python -m unittest discover -s ml_a/tests` → `python -m unittest discover -s ml_b/tests`
 → `python shared/checker.py`.
 

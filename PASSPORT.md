@@ -89,12 +89,20 @@
 | AI4FoodDB (cleaned) | — | CC BY-NC-ND 4.0 | `data/processed/ai4_clean.csv` | `71964ac13c9ded8edec0b8c9741c3a263c485754f35724a74898e49bd8c46fe0` |
 | AI4FoodDB (cleaned) | — | CC BY-NC-ND 4.0 | `data/processed/ai4_clean.parquet` | `8082f3aa575d00bf0e2e8af58221cd90373dcddf4c9a2189268325759fe927f8` |
 | BRFSS 2024 | https://www.cdc.gov/brfss/annual_data/annual_2024.html | **Public domain** (U.S. Government work) | `data/raw/extracted/LLCP2024.XPT` | `7d53cf088f858e02bcc029a51cf0408cc68f40a0ebeb02a3c0f73058aab36b1c` |
-| NHANES 2021–2023 (cycle L) | https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2021 | **Public domain** | `data/raw/DEMO_L.xpt` | хеш не зафиксирован в этой копии; см. `works/w1-hab/data/PASSPORT.md` для цикла J |
+| NHANES 2021–2023 (cycle L) | https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2021 | **Public domain** | `data/raw/DEMO_L.xpt` | `ca4374a158b493b8b0163e1388da21d57a18d1b9cecff2aa4e2fa2bec494fe23` |
+| NHANES 2021–2023 (cycle L) | — | **Public domain** | `data/raw/BMX_L.xpt` | `44440c416d9ad709e8b1708a5975378ab4d5b18edc39eb5015c2ae7186500170` |
+| NHANES 2021–2023 (cycle L) | — | **Public domain** | `data/raw/BPXO_L.xpt` | `189aa9bed689d2c69cf8d780b01de85073276fea5694dd52cdf696229f9054a6` |
 | NHANES 2017–2018 (cycle J, модель) | https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2017 | **Public domain** | 9 XPT-модулей | полные хеши — в `works/w1-hab/data/PASSPORT.md`, §2 |
 
-**Проверка.** Хеши AI4FoodDB и BRFSS сверены с фактическими файлами; для
-NHANES 2017–2018 хеши сверяет `analysis.py` при каждом прогоне. Если файл
-отсутствует или хеш не совпадает, конвейер останавливается.
+**Проверка.** Хеши AI4FoodDB, BRFSS и NHANES 2021–2023 сверены с фактическими
+файлами 2026-11-29; для NHANES 2017–2018 хеши сверяет `analysis.py` при каждом
+прогоне. Проверить NHANES 2021–2023 локально: `python data/fetch_nhanes_l.py --check`
+(скачать отсутствующие — без `--check`). Если файл отсутствует или хеш не
+совпадает, скрипт завершается с ошибкой.
+
+**Размеры NHANES 2021–2023:** `DEMO_L.xpt` — 2 582 160 байт, `BMX_L.xpt` —
+1 563 200 байт, `BPXO_L.xpt` — 696 720 байт; число строк 11 933 / 8 860 /
+7 801 совпадает с §2.
 
 **Два цикла NHANES.** Корневой паспорт описывает NHANES 2021–2023 (cycle L,
 `DEMO_L/BMX_L/BPXO_L`), а фактическая модель ML-A использует NHANES 2017–2018
