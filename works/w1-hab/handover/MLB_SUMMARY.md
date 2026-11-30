@@ -83,4 +83,5 @@
 - Это ассоциации, не причинность; test один и тот же для всех сравнений.
 - Альтернативные split’ы — sensitivity analysis, а не новая отчётная метрика.
 - Блочная permutation-важность зависит от корреляции блоков между собой.
-- Survey-веса не применялись; выборка complete-case.
+- Survey-веса — отдельная sensitivity (WTDRD1, domain); канонический CI —
+  train-only complete-case.

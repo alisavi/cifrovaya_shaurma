@@ -2003,15 +2003,15 @@ def hypothesis_verdicts(results, factors) -> dict:
     # H2: PHQ-9 OR > 1 with CI excluding 1.
     p_or, p_lo, p_hi = fr("phq_mean")
     if p_lo > 1:
-        h2 = (f"<b>H2 — формально подтверждена, но хрупко.</b> OR PHQ-9 {p_or:.2f} "
-              f"({p_lo:.2f}–{p_hi:.2f}) на 1 SD: CI исключает 1, но нижняя граница "
+        h2 = (f"<b>H2 — формально подтверждена, но хрупко.</b> OR PHQ-9 {p_or:.3f} "
+              f"({p_lo:.3f}–{p_hi:.3f}) на 1 SD: CI исключает 1, но нижняя граница "
               "близка к 1, а permutation-вклад блока «стресс» неотличим от нуля. "
               "PHQ-9 — прокси дистресса, не шкала стресса.")
-        h2_short = f"H2 формально подтверждена: OR PHQ-9 {p_or:.2f} ({p_lo:.2f}–{p_hi:.2f}), граница близка к 1"
+        h2_short = f"H2 формально подтверждена: OR PHQ-9 {p_or:.3f} ({p_lo:.3f}–{p_hi:.3f}), граница близка к 1"
     else:
-        h2 = (f"<b>H2 — не подтверждена.</b> OR PHQ-9 {p_or:.2f} ({p_lo:.2f}–{p_hi:.2f}) "
+        h2 = (f"<b>H2 — не подтверждена.</b> OR PHQ-9 {p_or:.3f} ({p_lo:.3f}–{p_hi:.3f}) "
               "включает 1; направление не определено.")
-        h2_short = f"H2 не подтверждена: CI PHQ-9 ({p_lo:.2f}–{p_hi:.2f}) включает 1"
+        h2_short = f"H2 не подтверждена: CI PHQ-9 ({p_lo:.3f}–{p_hi:.3f}) включает 1"
 
     # H3: activity in each source; sign alone is not evidence.
     m_or, m_lo, m_hi = fr("log_mvpa")
