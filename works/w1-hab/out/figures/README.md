@@ -17,7 +17,12 @@
 | `pca_scree_loadings.png` | Сколько дисперсии держат PC1–PC2 и какие признаки в них входят? | NHANES, полные строки | 3 989 |
 | `cluster_map.png` | Какие когорты привычек видны на PCA-скаттере? | NHANES, модель | 3 984 |
 | `cluster_profiles.png` | Чем профили когорт отличаются от среднего? | NHANES, модель | 3 984 |
+| `cluster_obesity.png` | Доля ожирения по четырём когортам. | NHANES, модель | 3 984 |
+| `meta_summary.png` | Компактный forest plot: активность–ИМТ. | NHANES / BRFSS / AI4FoodDB | 3 984 / 50 000 / 98 |
 | `meta_activity_bmi.png` | Согласована ли связь активности с ИМТ в трёх массивах? | NHANES / BRFSS / AI4FoodDB | 3 984 / 50 000 / 98 |
+| `cluster_obesity_slide.png` | Широкая версия для слайда: доля ожирения по когортам. | NHANES, модель | 3 984 |
+| `meta_summary_slide.png` | Широкая версия forest plot для слайда. | NHANES / BRFSS / AI4FoodDB | 3 984 / 50 000 / 98 |
+| `model_auc_slide.png` | Компактное сравнение AUC: baseline vs логит. | NHANES, test | 996 |
 | `notebook_bmi_hist.png` | Как распределён ИМТ в модели? | NHANES, модель | 3 984 |
 | `notebook_calibration.png` | То же калибровочная кривая в ноутбуке. | NHANES, test | 996 |
 | `notebook_pca.png` | То же PCA, воспроизведённое в ноутбуке. | NHANES, полные строки | 3 989 |

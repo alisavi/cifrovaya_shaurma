@@ -152,6 +152,7 @@ works/w1-hab/
   clusters.py                k-means, PCA-карта, профили когорт
   meta.py                    Fisher-z мета-анализ
   survey.py                  Taylor linearization для страт/PSU
+  make_presentation_figures.py  компактные графики для защиты
   tests/                     extras: PCA, meta, clusters, survey, cache, AUC CI
   notebook.ipynb
   requirements.txt

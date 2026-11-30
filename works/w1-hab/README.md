@@ -167,6 +167,7 @@ works/w1-hab/
   analysis.py                весь конвейер и генерация двух отчётов
   eda.py                     описательные статистики, boxplot, корреляции, тесты
   clusters.py                k-means, PCA-карта и профили когорт
+  make_presentation_figures.py  компактные графики для защиты
   notebook.ipynb             45 ячеек: паспорт → очистка → модель → факторы → EDA → PCA → кластеры → мета-анализ
   requirements.txt
   ml_a/                      ML-A: контракт, Pipeline, тесты, handover
