@@ -36,8 +36,6 @@
     "data/processed/nhanes_freeze.json",
     "report/report.html",
     "report/report_engineer.html",
-    "presentation/Привычки_и_здоровье_защита.pptx",
-    "presentation/Привычки_и_здоровье_защита.pdf",
     "review/report.json",
     "review/llm_report_review.md"
   ],

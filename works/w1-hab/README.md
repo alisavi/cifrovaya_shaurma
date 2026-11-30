@@ -84,8 +84,6 @@
 - `report/report_engineer.html` — инженерная версия.
 - `out/metrics.json`, `out/factors.csv`, `out/harmonisation.csv` — числа, факторы, гармонизация.
 - `out/figures/`, `out/notebook_run.json` — сохранённые рисунки и метаданные прогона.
-- `presentation/Привычки_и_здоровье_защита.pptx` — 9 слайдов по шаблону Цифровой кафедры.
-- `presentation/Привычки_и_здоровье_защита.pdf` — PDF-версия.
 - `.opencode/opencode.json` — модель без ключей; ключи только в окружении.
 
 ## Запуск
@@ -180,8 +178,6 @@ works/w1-hab/
   out/                       итоговые артефакты
   report/report.html         яркая версия
   report/report_engineer.html инженерная версия
-  presentation/              pptx + pdf + шаблон + сборка
-  presentation/README.md     карта «план защиты → слайды»
   report/importance_ci.svg   важность блоков с CI (ML-B)
   review/report.json         checker
   review/llm_report_review.md
