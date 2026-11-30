@@ -1,6 +1,6 @@
 # LLM-ревью отчёта w1-hab
 
-- Дата: 2026-11-29
+- Дата: 2026-11-30
 - Модель: DeepSeek V4.1 Flash (OpenCode)
 - Что проверялось: `report/report.html`, `report/report_engineer.html`,
   `out/metrics.json`, `out/factors.csv`, `out/feature_map.json`,
@@ -30,6 +30,9 @@
 11. Модель: AUC с bootstrap 95% CI, F1, калибровка (slope, ECE).
 12. Notebook: 42 ячейки, TOC и anchors, все рисунки сохранены в `out/figures/`,
     `out/notebook_run.json` записан.
+13. Гипотезы H1–H3 явно проверены: H1/H2 не подтверждены, H3 частично;
+    тесты `tests/test_extras.py` покрывают PCA, мета-анализ, кластеры, кэш,
+    AUC CI и калибровку.
 
 ## Что найдено и исправлено
 

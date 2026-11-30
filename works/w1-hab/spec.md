@@ -147,6 +147,7 @@ works/w1-hab/
   eda.py                     EDA, PCA и традиционные тесты
   clusters.py                k-means, PCA-карта, профили когорт
   meta.py                    Fisher-z мета-анализ
+  tests/                     extras: PCA, meta, clusters, cache, AUC CI
   notebook.ipynb
   requirements.txt
   ml_a/                      контракт, Pipeline, тесты, handover

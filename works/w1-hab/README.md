@@ -143,6 +143,7 @@ ML-B-часть вынесена в пакет [`ml_b/`](ml_b/README.md):
 ```bash
 python ml_b/run.py
 python -m unittest discover -s ml_b/tests -v
+python -m unittest discover -s tests -v   # PCA, meta, clusters, cache, AUC CI
 ```
 
 Результаты: `handover/factors_mlb.csv`, `handover/stability.json`,
@@ -198,7 +199,7 @@ works/w1-hab/
 - [x] `python analysis.py` запускается сверху вниз; notebook — 42 ячейки без ошибок.
 - [x] Рисунки сохранены в `out/figures/`; `out/notebook_run.json` записан.
 - [x] `out/metrics.json` и `out/factors.csv` согласованы с отчётами.
-- [x] ML-A 8/8, ML-B 12/12, handover OK, checker 1.0.
+- [x] ML-A 8/8, ML-B 12/12, extras 5/5, handover OK, checker 1.0.
 - [x] Ключи и персональные данные в репозиторий не попадают.
 
 Полная проверка guide (`nb_guide.py check`) недоступна: инструмент не входит

@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Iterable
 
 import numpy as np
-from scipy.stats import chi2, norm
+from scipy.stats import chi2
 
 
 def fisher_meta(items: Iterable[dict]) -> dict:

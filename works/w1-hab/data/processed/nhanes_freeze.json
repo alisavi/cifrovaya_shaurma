@@ -1,6 +1,6 @@
 {
   "dataset": "NHANES 2017-2018 model dataset (complete-case)",
-  "frozen_at": "2026-11-29",
+  "frozen_at": "2026-11-30",
   "source": "https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2017",
   "license": "Public domain (U.S. Government work)",
   "n": 3984,

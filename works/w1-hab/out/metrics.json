@@ -1,7 +1,7 @@
 {
   "project": "w1-hab",
-  "generated_at": "2026-11-29T20:23:26+00:00",
-  "runtime_seconds": 77.6,
+  "generated_at": "2026-11-30T00:28:29+00:00",
+  "runtime_seconds": 95.8,
   "seed": 42,
   "target": {
     "name": "obesity",
@@ -1491,7 +1491,7 @@
     "path": "data/processed/nhanes_freeze.json",
     "n": 3984,
     "events": 1726,
-    "frozen_at": "2026-11-29",
+    "frozen_at": "2026-11-30",
     "files": {
       "model_dataset.csv": {
         "sha256": "cea4b68e0a62cae195ce2cb7d1ef6c091ceac2f101e048d6477340fb4950e29f",
