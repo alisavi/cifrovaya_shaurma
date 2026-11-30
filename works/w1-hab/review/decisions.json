@@ -11,5 +11,14 @@
     },
     "note": "A record without reason, by and date does not count. shared/checker.py lists undecided warnings in pending_decisions."
   },
-  "decisions": []
+  "decisions": [
+    {
+      "skill": "data-quality-audit",
+      "check": "iqr_outliers",
+      "decision": "accept",
+      "reason": "45 points beyond 3xIQR in handover/model_dataset.csv: 27 PHQ-9 means at 2-3 are valid top-of-scale values (severe symptoms, the signal H2 tests); 18 diet points (protein 0-6 g, fat 1-5 g, carbs 6-23 g, potassium 109-237 mg, water 188 g per day) are very low but possible single-day 24-h recall intakes. No hard-range violation. Policy: remove only physically impossible values, keep extreme-but-possible ones, log1p-transform.",
+      "by": "Шайбал Экрам",
+      "date": "2026-11-30"
+    }
+  ]
 }
