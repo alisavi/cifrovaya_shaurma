@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T00:37:25.749181+00:00",
+  "generated_at": "2026-11-30T00:55:47.925764+00:00",
   "python": "3.12.10",
   "pandas": "2.2.2",
   "numpy": "1.26.4",
@@ -284,6 +284,7 @@
   },
   "figures": [
     "blocks_importance.png",
+    "calibration_curve.png",
     "cluster_map.png",
     "cluster_profiles.png",
     "correlation_heatmap.png",
@@ -292,6 +293,7 @@
     "factors_forest.png",
     "meta_activity_bmi.png",
     "notebook_bmi_hist.png",
+    "notebook_calibration.png",
     "notebook_cluster_map.png",
     "notebook_meta.png",
     "notebook_pca.png",

@@ -10,6 +10,7 @@
 | `eda_boxplot.png` | Чем различаются привычки у людей с ожирением и без? | NHANES, после очистки | 4 120 |
 | `correlation_heatmap.png` | Какие привычки, контроль и ИМТ движутся вместе? | NHANES, после очистки | 4 120 |
 | `roc_curve.png` | Насколько модель лучше константного baseline? | NHANES, test | 996 |
+| `calibration_curve.png` | Насколько предсказанные вероятности совпадают с наблюдаемыми? | NHANES, test | 996 |
 | `blocks_importance.png` | Какой блок привычек сильнее всего влияет на ROC AUC? | NHANES, test | 996 |
 | `factors_forest.png` | Направление и сила факторов (OR, 95% CI). | NHANES; OR — train | 2 988 |
 | `traditional_groups.png` | Доли ожирения по группам без ML. | NHANES, модель | 3 984 |
@@ -18,6 +19,7 @@
 | `cluster_profiles.png` | Чем профили когорт отличаются от среднего? | NHANES, модель | 3 984 |
 | `meta_activity_bmi.png` | Согласована ли связь активности с ИМТ в трёх массивах? | NHANES / BRFSS / AI4FoodDB | 3 984 / 50 000 / 98 |
 | `notebook_bmi_hist.png` | Как распределён ИМТ в модели? | NHANES, модель | 3 984 |
+| `notebook_calibration.png` | То же калибровочная кривая в ноутбуке. | NHANES, test | 996 |
 | `notebook_pca.png` | То же PCA, воспроизведённое в ноутбуке. | NHANES, полные строки | 3 989 |
 | `notebook_cluster_map.png` | То же кластерное PCA-поле, воспроизведённое в ноутбуке. | NHANES, модель | 3 984 |
 | `notebook_meta.png` | То же forest plot мета-анализа в ноутбуке. | NHANES / BRFSS / AI4FoodDB | 3 984 / 50 000 / 98 |

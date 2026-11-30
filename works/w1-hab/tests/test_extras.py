@@ -96,8 +96,9 @@ class ExtrasTest(unittest.TestCase):
         self.assertEqual(len(ci), 2)
         self.assertLessEqual(ci[0], ci[1])
         cal = A.calibration_stats(y, p)
-        self.assertEqual(set(cal), {"slope", "intercept", "ece"})
+        self.assertEqual(set(cal), {"slope", "intercept", "ece", "curve"})
         self.assertGreaterEqual(cal["ece"], 0)
+        self.assertEqual(len(cal["curve"]["prob_true"]), len(cal["curve"]["prob_pred"]))
 
 
 if __name__ == "__main__":

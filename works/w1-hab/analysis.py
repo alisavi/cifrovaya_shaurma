@@ -39,6 +39,7 @@ from scipy import sparse
 from scipy.spatial import ConvexHull
 from scipy.stats import chi2_contingency, norm, spearmanr
 from sklearn.base import clone
+from sklearn.calibration import calibration_curve
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression
@@ -227,7 +228,18 @@ def prepare_nhanes():
     smq = read_xpt("SMQ_J")
 
     df = demo[
-        ["SEQN", "RIAGENDR", "RIDAGEYR", "RIDRETH1", "DMDEDUC2", "RIDEXPRG"]
+        [
+            "SEQN",
+            "RIAGENDR",
+            "RIDAGEYR",
+            "RIDRETH1",
+            "DMDEDUC2",
+            "RIDEXPRG",
+            "WTMEC2YR",
+            "WTINT2YR",
+            "SDMVSTRA",
+            "SDMVPSU",
+        ]
     ].merge(bmx[["SEQN", "BMXBMI"]], on="SEQN", how="left")
 
     bpx["SBP"] = bpx[["BPXSY1", "BPXSY2", "BPXSY3"]].mean(axis=1)
@@ -452,10 +464,75 @@ def calibration_stats(y_true, p, n_bins=10):
         m = bin_id == b
         if m.any():
             ece += (m.sum() / len(p)) * abs(p[m].mean() - y_true[m].mean())
+    prob_true, prob_pred = calibration_curve(
+        y_true, p, n_bins=n_bins, strategy="quantile"
+    )
     return {
         "slope": slope,
         "intercept": intercept,
         "ece": float(ece),
+        "curve": {
+            "prob_true": [float(x) for x in prob_true],
+            "prob_pred": [float(x) for x in prob_pred],
+        },
+    }
+
+
+def weighted_sensitivity(df: pd.DataFrame) -> dict:
+    """Approximate survey-weighted sensitivity for key NHANES factors.
+
+    Uses WTMEC2YR as a probability weight in a weighted GLM.  Standard errors
+    are model-based, not design-based (strata/PSU not used), so this is a
+    sensitivity check, not the primary estimate.
+    """
+    d = df[df["WTMEC2YR"] > 0].copy()
+    w = d["WTMEC2YR"].astype(float)
+    w = w / w.mean()  # normalize so freq_weights sum to n; avoids artificial CI shrinking
+    num = [
+        "log_kcal", "log_prot", "log_fat", "log_carb", "log_fiber",
+        "log_pota", "log_water", "SLD012", "SLQ120", "phq_mean",
+        "log_mvpa", "sed", "RIDAGEYR",
+    ]
+    for c in num:
+        d[c] = (d[c] - d[c].mean()) / d[c].std(ddof=0)
+    formula = (
+        "obesity ~ log_kcal + log_prot + log_fat + log_carb + log_fiber + "
+        "log_pota + log_water + SLD012 + SLQ120 + C(SLQ050) + phq_mean + "
+        "log_mvpa + sed + RIDAGEYR + C(RIAGENDR) + C(RIDRETH1) + "
+        "C(DMDEDUC2) + C(SMQ020)"
+    )
+    m = smf.glm(
+        formula, data=d, family=sm.families.Binomial(), freq_weights=w
+    ).fit(disp=0)
+    keys = [
+        "log_pota",
+        "log_fiber",
+        "log_prot",
+        "log_kcal",
+        "SLD012",
+        "phq_mean",
+        "log_mvpa",
+        "sed",
+    ]
+    terms = {}
+    for f in keys:
+        if f not in m.params:
+            continue
+        terms[f] = {
+            "or": float(np.exp(m.params[f])),
+            "ci_low": float(np.exp(m.conf_int().loc[f, 0])),
+            "ci_high": float(np.exp(m.conf_int().loc[f, 1])),
+            "p": float(m.pvalues[f]),
+        }
+    return {
+        "n": int(len(d)),
+        "prevalence_unweighted": float(d["obesity"].mean()),
+        "prevalence_weighted": float(np.average(d["obesity"], weights=w)),
+        "terms": terms,
+        "note": (
+            "WTMEC2YR; точечные оценки взвешены, SE модельные, не design-based. "
+            "Страты/PSU не использованы — это проверка чувствительности."
+        ),
     }
 
 
@@ -633,6 +710,7 @@ def fit_primary(prep):
         "p": float(_p_act),
         "measure": "log MVPA vs BMI, measured",
     }
+    weighted = weighted_sensitivity(df)
 
     return {
         "df": df,
@@ -659,6 +737,7 @@ def fit_primary(prep):
         "baseline": base_m,
         "model": model_m,
         "activity_bmi": activity_bmi,
+        "weighted": weighted,
         "cv": [float(v) for v in cv],
         "cv_mean": float(np.mean(cv)),
         "cv_sd": float(np.std(cv, ddof=1)),
@@ -779,8 +858,6 @@ def prepare_brfss():
     cache = OUT / "brfss_subset.csv"
     meta = OUT / "brfss_subset.meta.json"
     p = RAW / "extracted" / "LLCP2024.XPT"
-    if cache_is_fresh(cache, p, meta):
-        return pd.read_csv(cache)
     cols = [
         "_BMI5",
         "MENTHLTH",
@@ -791,7 +868,14 @@ def prepare_brfss():
         "_EDUCAG",
         "_INCOMG1",
         "_SMOKER3",
+        "_LLCPWT",
+        "_STSTR",
+        "_PSU",
     ]
+    if cache_is_fresh(cache, p, meta):
+        cached = pd.read_csv(cache)
+        if all(c in cached.columns for c in cols):
+            return cached
     parts = []
     for ch in pd.read_sas(p, format="xport", chunksize=100000):
         parts.append(ch[[c for c in cols if c in ch.columns]].copy())
@@ -863,6 +947,25 @@ def external_brfss():
             "ci_high": float(np.exp(m.conf_int().loc[term, 1])),
             "p": float(m.pvalues[term]),
         }
+    w = d["_LLCPWT"].astype(float).fillna(0.0).clip(lower=0.0)
+    w = w / w.mean()  # normalize for freq_weights; keeps point estimates, honest SE scale
+    wm = smf.logit(formula, data=d, freq_weights=w).fit(disp=0)
+    weighted_terms = {
+        term: {
+            "or": float(np.exp(wm.params[term])),
+            "ci_low": float(np.exp(wm.conf_int().loc[term, 0])),
+            "ci_high": float(np.exp(wm.conf_int().loc[term, 1])),
+            "p": float(wm.pvalues[term]),
+        }
+        for term in ["high_stress", "active"]
+    }
+    weighted = {
+        "n": int((w > 0).sum()),
+        "prevalence_unweighted": float(d["obese"].mean()),
+        "prevalence_weighted": float(np.average(d["obese"], weights=w)),
+        "terms": weighted_terms,
+        "note": "_LLCPWT; SE модельные, не design-based.",
+    }
     pred = m.predict(d)
     return {
         "n": int(len(d)),
@@ -870,6 +973,7 @@ def external_brfss():
         "auc": float(roc_auc_score(d["obese"], pred)),
         "auc_cv": float(np.mean(cv)),
         "terms": out,
+        "weighted": weighted,
         "activity_bmi": activity_bmi,
         "note": "BRFSS 2024 содержит стресс (дни плохого психического здоровья), "
         "активность и ИМТ; сна и макронутриентов в основном массиве нет.",
@@ -1214,6 +1318,8 @@ NHANES (2017–2018 vs 2021–2023 в корневом паспорте) — и�
 - χ² и Cramér's V: категориальные контроли против ожирения.
 - PCA: scree, накопленная дисперсия, нагрузки; гармонизация массивов;
   мета-анализ Fisher-z для связи «активность–ИМТ».
+- Survey-веса: чувствительность к `WTMEC2YR` (NHANES) и `_LLCPWT` (BRFSS);
+  SE модельные, не design-based.
 - p-значения сырые, q — Benjamini–Hochberg FDR внутри каждой таблицы; это
   разведочный анализ, а не подтверждающая проверка. Результаты — в `out/metrics.json`
   (`eda`, `traditional`, `meta_analysis`) и в обоих отчётах.
@@ -1336,6 +1442,25 @@ def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None
     ax.grid(alpha=0.25)
     fig.tight_layout()
     f_roc = fig_b64(fig, "roc_curve.png")
+
+    # Calibration curve
+    f_calibration = None
+    cal = (primary.get("model") or {}).get("calibration") or {}
+    curve = cal.get("curve") or {}
+    if curve:
+        fig, ax = plt.subplots(figsize=(5.2, 4.4))
+        ax.plot([0, 1], [0, 1], ls="--", color="#9aa0a6", label="идеальная калибровка")
+        ax.plot(
+            curve["prob_pred"], curve["prob_true"],
+            marker="o", color="#2f6f4e", label="модель",
+        )
+        ax.set_xlabel("Предсказанная вероятность")
+        ax.set_ylabel("Наблюдаемая доля")
+        ax.set_title(f"Калибровка (ECE={cal.get('ece', float('nan')):.3f})")
+        ax.legend(fontsize=8)
+        ax.grid(alpha=0.25)
+        fig.tight_layout()
+        f_calibration = fig_b64(fig, "calibration_curve.png")
 
     # distributions used by the four blocks and the target
     d = primary["df"]
@@ -1629,6 +1754,7 @@ def make_figures(primary, trad, factors=None, eda=None, prep=None, clusters=None
         "forest": f_forest,
         "trad": f_trad,
         "roc": f_roc,
+        "calibration": f_calibration,
         "dist": f_dist,
         "box": f_box,
         "corr": f_corr,
@@ -1824,6 +1950,15 @@ def build_report(results, checker=None, runtime_seconds=None):
     )
     cl = clusters["summary"]
     st = cl["stability"]
+    sw = primary["weighted"]
+    uw = primary["factors"].drop_duplicates("feature").set_index("feature")
+    sw_rows = "\n".join(
+        f"<tr><td>{esc(RAW_LABELS.get(f, (f,))[0])}</td>"
+        f"<td>{uw.loc[f, 'or_per_sd']:.2f} ({uw.loc[f, 'ci_low']:.2f}–{uw.loc[f, 'ci_high']:.2f})</td>"
+        f"<td>{sw['terms'][f]['or']:.2f} ({sw['terms'][f]['ci_low']:.2f}–{sw['terms'][f]['ci_high']:.2f})</td></tr>"
+        for f in ["log_pota", "log_fiber", "log_prot", "log_kcal", "SLD012", "phq_mean", "log_mvpa", "sed"]
+        if f in sw["terms"] and f in uw.index
+    )
     cluster_rows = "\n".join(
         f"<tr><td>К{j + 1}</td><td>{esc(cl['labels'][j])}</td>"
         f"<td>{cl['sizes'][j]:,}</td><td>{cl['obesity_rate'][j] * 100:.0f}%</td></tr>".replace(",", " ")
@@ -2147,7 +2282,12 @@ li {{ margin:4px 0; }}
     <tr><td>Логистическая регрессия</td><td>{primary['model']['roc_auc']:.3f} ({primary['model']['auc_ci'][0]:.3f}–{primary['model']['auc_ci'][1]:.3f})</td><td>{primary['model']['pr_auc']:.3f}</td><td>{primary['model']['f1']:.3f}</td><td>{primary['model']['accuracy']:.3f}</td><td>{primary['model']['balanced_accuracy']:.3f}</td><td>{primary['model']['log_loss']:.3f}</td><td>{primary['model']['brier']:.3f}</td><td>{primary['model']['calibration']['slope']:.2f} / {primary['model']['calibration']['ece']:.3f}</td></tr>
   </tbody></table>
   <img src="data:image/png;base64,{figs['roc']}" alt="ROC">
+  <img src="data:image/png;base64,{figs['calibration']}" alt="Калибровка">
+  <p class="small muted">Калибровка: предсказанная вероятность против наблюдаемой доли; идеал — диагональ. ECE = {primary['model']['calibration']['ece']:.3f}, slope = {primary['model']['calibration']['slope']:.2f}.</p>
   <p class="small">AUC {primary['model']['roc_auc']:.3f} — умеренная дискриминация. Этого достаточно, чтобы сравнивать вклады блоков, но недостаточно для индивидуального прогноза.</p>
+  <h3>5.1. Чувствительность к survey-весам</h3>
+  <p>Основные оценки — без весов, чтобы сохранить простой complete-case дизайн. Для проверки чувствительности используем <code>WTMEC2YR</code>: доля ожирения меняется с {sw['prevalence_unweighted']*100:.1f}% до {sw['prevalence_weighted']*100:.1f}%. OR ниже — приблизительные: SE модельные, не design-based, страты/PSU не использованы.</p>
+  <table><thead><tr><th>Фактор</th><th>OR на 1 SD без весов (95% CI)</th><th>OR на 1 SD с WTMEC2YR (95% CI)</th></tr></thead><tbody>{sw_rows}</tbody></table>
 </div>
 
 {mlb_section_html}
@@ -2197,6 +2337,7 @@ li {{ margin:4px 0; }}
     <tr><td>Высокий стресс</td><td>{brfss['terms']['high_stress']['or']:.2f} ({brfss['terms']['high_stress']['ci_low']:.2f}–{brfss['terms']['high_stress']['ci_high']:.2f})</td><td>{phtml(brfss['terms']['high_stress']['p'])}</td></tr>
     <tr><td>Физическая активность</td><td>{brfss['terms']['active']['or']:.2f} ({brfss['terms']['active']['ci_low']:.2f}–{brfss['terms']['active']['ci_high']:.2f})</td><td>{phtml(brfss['terms']['active']['p'])}</td></tr>
   </tbody></table>
+  <p class="small">С весами <code>_LLCPWT</code>: доля ожирения {brfss['weighted']['prevalence_unweighted']*100:.1f}% → {brfss['weighted']['prevalence_weighted']*100:.1f}%; OR стресса {brfss['weighted']['terms']['high_stress']['or']:.2f} ({brfss['weighted']['terms']['high_stress']['ci_low']:.2f}–{brfss['weighted']['terms']['high_stress']['ci_high']:.2f}), активности {brfss['weighted']['terms']['active']['or']:.2f} ({brfss['weighted']['terms']['active']['ci_low']:.2f}–{brfss['weighted']['terms']['active']['ci_high']:.2f}). SE модельные, не design-based.</p>
   <p class="small muted">{brfss['note']}</p>
 
   <h3>AI4FoodDB · n = {ai4['n']}</h3>
@@ -2409,6 +2550,15 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
     )
     cl = clusters["summary"]
     st = cl["stability"]
+    sw = primary["weighted"]
+    uw = primary["factors"].drop_duplicates("feature").set_index("feature")
+    sw_rows = "\n".join(
+        f"<tr><td>{esc(RAW_LABELS.get(f, (f,))[0])}</td>"
+        f"<td>{uw.loc[f, 'or_per_sd']:.2f} ({uw.loc[f, 'ci_low']:.2f}–{uw.loc[f, 'ci_high']:.2f})</td>"
+        f"<td>{sw['terms'][f]['or']:.2f} ({sw['terms'][f]['ci_low']:.2f}–{sw['terms'][f]['ci_high']:.2f})</td></tr>"
+        for f in ["log_pota", "log_fiber", "log_prot", "log_kcal", "SLD012", "phq_mean", "log_mvpa", "sed"]
+        if f in sw["terms"] and f in uw.index
+    )
     cluster_rows = "\n".join(
         f"<tr><td>К{j + 1}</td><td>{esc(cl['labels'][j])}</td>"
         f"<td>{cl['sizes'][j]:,}</td><td>{cl['obesity_rate'][j] * 100:.0f}%</td></tr>".replace(",", " ")
@@ -2579,6 +2729,11 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 </tbody></table>
 <p class="small">CV ROC AUC = {primary['cv_mean']:.3f} ± {primary['cv_sd']:.3f} (5-fold, train); test AUC = {primary['model']['roc_auc']:.3f}. Стандартизация и one-hot — внутри Pipeline, fit только на train; тест не участвовал в обучении evaluated-модели.</p>
 <img src="data:image/png;base64,{figs['roc']}" alt="ROC">
+<img src="data:image/png;base64,{figs['calibration']}" alt="Калибровка">
+<p class="small">Калибровка: ECE = {primary['model']['calibration']['ece']:.3f}, slope = {primary['model']['calibration']['slope']:.2f}.</p>
+<h3>3.1. Чувствительность к survey-весам</h3>
+<p class="small">Без весов доля ожирения {sw['prevalence_unweighted']*100:.1f}%, с WTMEC2YR — {sw['prevalence_weighted']*100:.1f}%. OR с весами — точечные оценки; SE модельные, не design-based.</p>
+<table><thead><tr><th>Фактор</th><th>OR на 1 SD без весов (95% CI)</th><th>OR на 1 SD с WTMEC2YR (95% CI)</th></tr></thead><tbody>{sw_rows}</tbody></table>
 
 <h2>4. Факторы: β, OR, 95% CI</h2>
 <p class="small">β — стандартизованный коэффициент логита; OR — на 1 SD (числовые после log1p) или уровень против референса. p — по bootstrap SE (1000 ресэмплов). {ci_note} ΔAUC — падение ROC AUC при перемешивании закодированного признака (1000 повторов).</p>
@@ -2613,6 +2768,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <tr><td>Физическая активность</td><td>{brfss['terms']['active']['or']:.2f} ({brfss['terms']['active']['ci_low']:.2f}–{brfss['terms']['active']['ci_high']:.2f})</td><td>{phtml(brfss['terms']['active']['p'])}</td></tr>
 </tbody></table>
 <p class="small">AUC in-sample = {brfss['auc']:.3f}{brfss_cv_txt}. {brfss['note']}</p>
+<p class="small">С весами _LLCPWT: ожирение {brfss['weighted']['prevalence_unweighted']*100:.1f}% → {brfss['weighted']['prevalence_weighted']*100:.1f}%; OR стресса {brfss['weighted']['terms']['high_stress']['or']:.2f} ({brfss['weighted']['terms']['high_stress']['ci_low']:.2f}–{brfss['weighted']['terms']['high_stress']['ci_high']:.2f}), активности {brfss['weighted']['terms']['active']['or']:.2f} ({brfss['weighted']['terms']['active']['ci_low']:.2f}–{brfss['weighted']['terms']['active']['ci_high']:.2f}). SE модельные, не design-based.</p>
 <h3>AI4FoodDB · n = {ai4['n']}</h3>
 <table><thead><tr><th>Фактор</th><th>OR на 1 SD (95% CI)</th><th>p</th></tr></thead><tbody>
 <tr><td>Стресс (DASS-21)</td><td>{ai4['terms']['stress_score']['or']:.2f} ({ai4['terms']['stress_score']['ci_low']:.2f}–{ai4['terms']['stress_score']['ci_high']:.2f})</td><td>{phtml(ai4['terms']['stress_score']['p'])}</td></tr>
@@ -2776,6 +2932,7 @@ def main():
             "seed": SEED,
             "metric": "roc_auc",
         },
+        "survey_weighted": primary["weighted"],
         "blocks": [
             {
                 "block": b,
