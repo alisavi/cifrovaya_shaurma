@@ -56,7 +56,7 @@
 - Калибровка модели: ECE 0,024, slope 0,93; кривая — в отчёте.
 - Survey-веса: доля ожирения в NHANES 43,3% → 43,7% с `WTMEC2YR`;
   в BRFSS 34,6% → 34,4% с `_LLCPWT`; OR с весами — чувствительность,
-  SE модельные, не design-based.
+  SE design-based (Taylor, страты/PSU, t-CI); в BRFSS _PSU уникален, кластер-робастность ограничена.
 - PCA: PC1+PC2 объясняют 45% дисперсии; мета-анализ «активность–ИМТ»:
   fixed r = −0,12, random r = −0,08 (CI включает 0), I² = 95% — общий эффект
   неоднороден.
@@ -205,7 +205,7 @@ works/w1-hab/
 - [x] `python analysis.py` запускается сверху вниз; notebook — 45 ячеек без ошибок.
 - [x] Рисунки сохранены в `out/figures/`; `out/notebook_run.json` записан.
 - [x] `out/metrics.json` и `out/factors.csv` согласованы с отчётами.
-- [x] ML-A 8/8, ML-B 12/12, extras 6/6, handover OK, checker 1.0.
+- [x] ML-A 8/8, ML-B 12/12, extras 8/8, handover OK, checker 1.0.
 - [x] Ключи и персональные данные в репозиторий не попадают.
 
 Полная проверка guide (`nb_guide.py check`) недоступна: инструмент не входит

@@ -62,6 +62,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from eda import build_eda
 from clusters import run_clusters
 from meta import fisher_meta
+from survey import design_ci, design_cov_logit, weighted_prevalence
 from ml_a.config import N_BOOT, N_PERM, SEED, TEST_SIZE
 from ml_a.handover import write_handover
 from ml_a.pipeline import (
@@ -479,15 +480,13 @@ def calibration_stats(y_true, p, n_bins=10):
 
 
 def weighted_sensitivity(df: pd.DataFrame) -> dict:
-    """Approximate survey-weighted sensitivity for key NHANES factors.
+    """Design-based survey estimate for key NHANES factors.
 
-    Uses WTMEC2YR as a probability weight in a weighted GLM.  Standard errors
-    are model-based, not design-based (strata/PSU not used), so this is a
-    sensitivity check, not the primary estimate.
+    Uses WTMEC2YR with the NHANES strata/PSU design and Taylor linearization.
     """
     d = df[df["WTMEC2YR"] > 0].copy()
     w = d["WTMEC2YR"].astype(float)
-    w = w / w.mean()  # normalize so freq_weights sum to n; avoids artificial CI shrinking
+    w = w / w.mean()  # normalize for numerical stability; point estimates unchanged
     num = [
         "log_kcal", "log_prot", "log_fat", "log_carb", "log_fiber",
         "log_pota", "log_water", "SLD012", "SLQ120", "phq_mean",
@@ -504,6 +503,16 @@ def weighted_sensitivity(df: pd.DataFrame) -> dict:
     m = smf.glm(
         formula, data=d, family=sm.families.Binomial(), freq_weights=w
     ).fit(disp=0)
+    cov, df_design = design_cov_logit(
+        m.model.exog,
+        m.model.endog,
+        m.fittedvalues,
+        w.to_numpy(),
+        d["SDMVSTRA"].to_numpy(),
+        d["SDMVPSU"].to_numpy(),
+    )
+    lo, hi = design_ci(m.params.to_numpy(), cov, df_design)
+    names = list(m.model.exog_names)
     keys = [
         "log_pota",
         "log_fiber",
@@ -516,22 +525,31 @@ def weighted_sensitivity(df: pd.DataFrame) -> dict:
     ]
     terms = {}
     for f in keys:
-        if f not in m.params:
+        if f not in names:
             continue
+        i = names.index(f)
         terms[f] = {
-            "or": float(np.exp(m.params[f])),
-            "ci_low": float(np.exp(m.conf_int().loc[f, 0])),
-            "ci_high": float(np.exp(m.conf_int().loc[f, 1])),
-            "p": float(m.pvalues[f]),
+            "or": float(np.exp(m.params.iloc[i])),
+            "ci_low": float(np.exp(lo[i])),
+            "ci_high": float(np.exp(hi[i])),
         }
+    prev = weighted_prevalence(
+        d["obesity"].to_numpy(),
+        w.to_numpy(),
+        d["SDMVSTRA"].to_numpy(),
+        d["SDMVPSU"].to_numpy(),
+    )
     return {
         "n": int(len(d)),
         "prevalence_unweighted": float(d["obesity"].mean()),
-        "prevalence_weighted": float(np.average(d["obesity"], weights=w)),
+        "prevalence_weighted": float(prev["estimate"]),
+        "prevalence_ci": [float(prev["ci_low"]), float(prev["ci_high"])],
+        "df_design": int(df_design),
         "terms": terms,
         "note": (
-            "WTMEC2YR; точечные оценки взвешены, SE модельные, не design-based. "
-            "Страты/PSU не использованы — это проверка чувствительности."
+            "WTMEC2YR; страты SDMVSTRA и PSU SDMVPSU; Taylor linearization, "
+            "t-CI с df = PSU − страты. Это design-based оценка, но не полный "
+            "survey-пакет: веса и дизайн учтены для точечных оценок и SE."
         ),
     }
 
@@ -915,6 +933,7 @@ def external_brfss():
         & d["_INCOMG1"].isin([1, 2, 3, 4, 5, 6, 7])
         & d["_SMOKER3"].isin([1, 2, 3, 4])
     ].dropna(subset=["obese", "high_stress", "active", "age", "_SEX"])
+    d_full = d.copy()
     d = d.sample(n=min(50000, len(d)), random_state=SEED)
 
     bmi = d["_BMI5"] / 100
@@ -947,24 +966,45 @@ def external_brfss():
             "ci_high": float(np.exp(m.conf_int().loc[term, 1])),
             "p": float(m.pvalues[term]),
         }
-    w = d["_LLCPWT"].astype(float).fillna(0.0).clip(lower=0.0)
-    w = w / w.mean()  # normalize for freq_weights; keeps point estimates, honest SE scale
-    wm = smf.logit(formula, data=d, freq_weights=w).fit(disp=0)
-    weighted_terms = {
-        term: {
-            "or": float(np.exp(wm.params[term])),
-            "ci_low": float(np.exp(wm.conf_int().loc[term, 0])),
-            "ci_high": float(np.exp(wm.conf_int().loc[term, 1])),
-            "p": float(wm.pvalues[term]),
+    w = d_full["_LLCPWT"].astype(float).fillna(0.0).clip(lower=0.0)
+    w = w / w.mean()  # normalize for numerical stability
+    wm = smf.logit(formula, data=d_full, freq_weights=w).fit(disp=0)
+    cov, df_design = design_cov_logit(
+        wm.model.exog,
+        wm.model.endog,
+        wm.fittedvalues,
+        w.to_numpy(),
+        d_full["_STSTR"].to_numpy(),
+        d_full["_PSU"].to_numpy(),
+    )
+    lo, hi = design_ci(wm.params.to_numpy(), cov, df_design)
+    names = list(wm.model.exog_names)
+    weighted_terms = {}
+    for term in ["high_stress", "active"]:
+        i = names.index(term)
+        weighted_terms[term] = {
+            "or": float(np.exp(wm.params.iloc[i])),
+            "ci_low": float(np.exp(lo[i])),
+            "ci_high": float(np.exp(hi[i])),
         }
-        for term in ["high_stress", "active"]
-    }
+    prev = weighted_prevalence(
+        d_full["obese"].to_numpy(),
+        w.to_numpy(),
+        d_full["_STSTR"].to_numpy(),
+        d_full["_PSU"].to_numpy(),
+    )
     weighted = {
         "n": int((w > 0).sum()),
-        "prevalence_unweighted": float(d["obese"].mean()),
-        "prevalence_weighted": float(np.average(d["obese"], weights=w)),
+        "prevalence_unweighted": float(d_full["obese"].mean()),
+        "prevalence_weighted": float(prev["estimate"]),
+        "prevalence_ci": [float(prev["ci_low"]), float(prev["ci_high"])],
+        "df_design": int(df_design),
         "terms": weighted_terms,
-        "note": "_LLCPWT; SE модельные, не design-based.",
+        "note": (
+            "_LLCPWT; страты _STSTR; Taylor linearization, t-CI. В публичном "
+            "BRFSS _PSU = annual sequence number (уникален), поэтому дисперсия "
+            "стратифицированная по записям, а не кластер-робастная."
+        ),
     }
     pred = m.predict(d)
     return {
@@ -1319,7 +1359,8 @@ NHANES (2017–2018 vs 2021–2023 в корневом паспорте) — и�
 - PCA: scree, накопленная дисперсия, нагрузки; гармонизация массивов;
   мета-анализ Fisher-z для связи «активность–ИМТ».
 - Survey-веса: чувствительность к `WTMEC2YR` (NHANES) и `_LLCPWT` (BRFSS);
-  SE модельные, не design-based.
+  SE design-based (Taylor, страты/PSU, t-CI); в публичном BRFSS _PSU уникален,
+  поэтому кластер-робастность ограничена.
 - p-значения сырые, q — Benjamini–Hochberg FDR внутри каждой таблицы; это
   разведочный анализ, а не подтверждающая проверка. Результаты — в `out/metrics.json`
   (`eda`, `traditional`, `meta_analysis`) и в обоих отчётах.
@@ -2286,7 +2327,7 @@ li {{ margin:4px 0; }}
   <p class="small muted">Калибровка: предсказанная вероятность против наблюдаемой доли; идеал — диагональ. ECE = {primary['model']['calibration']['ece']:.3f}, slope = {primary['model']['calibration']['slope']:.2f}.</p>
   <p class="small">AUC {primary['model']['roc_auc']:.3f} — умеренная дискриминация. Этого достаточно, чтобы сравнивать вклады блоков, но недостаточно для индивидуального прогноза.</p>
   <h3>5.1. Чувствительность к survey-весам</h3>
-  <p>Основные оценки — без весов, чтобы сохранить простой complete-case дизайн. Для проверки чувствительности используем <code>WTMEC2YR</code>: доля ожирения меняется с {sw['prevalence_unweighted']*100:.1f}% до {sw['prevalence_weighted']*100:.1f}%. OR ниже — приблизительные: SE модельные, не design-based, страты/PSU не использованы.</p>
+  <p>Основные оценки — без весов, чтобы сохранить простой complete-case дизайн. Для проверки чувствительности используем <code>WTMEC2YR</code>: доля ожирения меняется с {sw['prevalence_unweighted']*100:.1f}% до {sw['prevalence_weighted']*100:.1f}%. OR ниже — design-based: Taylor linearization по стратам/PSU, t-CI (df = {sw['df_design']}); это оценка с учётом дизайна, а не только весов.</p>
   <table><thead><tr><th>Фактор</th><th>OR на 1 SD без весов (95% CI)</th><th>OR на 1 SD с WTMEC2YR (95% CI)</th></tr></thead><tbody>{sw_rows}</tbody></table>
 </div>
 
@@ -2337,7 +2378,7 @@ li {{ margin:4px 0; }}
     <tr><td>Высокий стресс</td><td>{brfss['terms']['high_stress']['or']:.2f} ({brfss['terms']['high_stress']['ci_low']:.2f}–{brfss['terms']['high_stress']['ci_high']:.2f})</td><td>{phtml(brfss['terms']['high_stress']['p'])}</td></tr>
     <tr><td>Физическая активность</td><td>{brfss['terms']['active']['or']:.2f} ({brfss['terms']['active']['ci_low']:.2f}–{brfss['terms']['active']['ci_high']:.2f})</td><td>{phtml(brfss['terms']['active']['p'])}</td></tr>
   </tbody></table>
-  <p class="small">С весами <code>_LLCPWT</code>: доля ожирения {brfss['weighted']['prevalence_unweighted']*100:.1f}% → {brfss['weighted']['prevalence_weighted']*100:.1f}%; OR стресса {brfss['weighted']['terms']['high_stress']['or']:.2f} ({brfss['weighted']['terms']['high_stress']['ci_low']:.2f}–{brfss['weighted']['terms']['high_stress']['ci_high']:.2f}), активности {brfss['weighted']['terms']['active']['or']:.2f} ({brfss['weighted']['terms']['active']['ci_low']:.2f}–{brfss['weighted']['terms']['active']['ci_high']:.2f}). SE модельные, не design-based.</p>
+  <p class="small">С весами <code>_LLCPWT</code>: доля ожирения {brfss['weighted']['prevalence_unweighted']*100:.1f}% → {brfss['weighted']['prevalence_weighted']*100:.1f}%; OR стресса {brfss['weighted']['terms']['high_stress']['or']:.2f} ({brfss['weighted']['terms']['high_stress']['ci_low']:.2f}–{brfss['weighted']['terms']['high_stress']['ci_high']:.2f}), активности {brfss['weighted']['terms']['active']['or']:.2f} ({brfss['weighted']['terms']['active']['ci_low']:.2f}–{brfss['weighted']['terms']['active']['ci_high']:.2f}). SE design-based (Taylor, страты/PSU, t-CI); df = {brfss['weighted']['df_design']}; в публичном BRFSS _PSU уникален, поэтому кластер-робастность ограничена.</p>
   <p class="small muted">{brfss['note']}</p>
 
   <h3>AI4FoodDB · n = {ai4['n']}</h3>
@@ -2732,7 +2773,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <img src="data:image/png;base64,{figs['calibration']}" alt="Калибровка">
 <p class="small">Калибровка: ECE = {primary['model']['calibration']['ece']:.3f}, slope = {primary['model']['calibration']['slope']:.2f}.</p>
 <h3>3.1. Чувствительность к survey-весам</h3>
-<p class="small">Без весов доля ожирения {sw['prevalence_unweighted']*100:.1f}%, с WTMEC2YR — {sw['prevalence_weighted']*100:.1f}%. OR с весами — точечные оценки; SE модельные, не design-based.</p>
+<p class="small">Без весов доля ожирения {sw['prevalence_unweighted']*100:.1f}%, с WTMEC2YR — {sw['prevalence_weighted']*100:.1f}%. OR с весами — design-based: Taylor, страты/PSU, t-CI (df = {sw['df_design']}).</p>
 <table><thead><tr><th>Фактор</th><th>OR на 1 SD без весов (95% CI)</th><th>OR на 1 SD с WTMEC2YR (95% CI)</th></tr></thead><tbody>{sw_rows}</tbody></table>
 
 <h2>4. Факторы: β, OR, 95% CI</h2>
@@ -2768,7 +2809,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <tr><td>Физическая активность</td><td>{brfss['terms']['active']['or']:.2f} ({brfss['terms']['active']['ci_low']:.2f}–{brfss['terms']['active']['ci_high']:.2f})</td><td>{phtml(brfss['terms']['active']['p'])}</td></tr>
 </tbody></table>
 <p class="small">AUC in-sample = {brfss['auc']:.3f}{brfss_cv_txt}. {brfss['note']}</p>
-<p class="small">С весами _LLCPWT: ожирение {brfss['weighted']['prevalence_unweighted']*100:.1f}% → {brfss['weighted']['prevalence_weighted']*100:.1f}%; OR стресса {brfss['weighted']['terms']['high_stress']['or']:.2f} ({brfss['weighted']['terms']['high_stress']['ci_low']:.2f}–{brfss['weighted']['terms']['high_stress']['ci_high']:.2f}), активности {brfss['weighted']['terms']['active']['or']:.2f} ({brfss['weighted']['terms']['active']['ci_low']:.2f}–{brfss['weighted']['terms']['active']['ci_high']:.2f}). SE модельные, не design-based.</p>
+<p class="small">С весами _LLCPWT: ожирение {brfss['weighted']['prevalence_unweighted']*100:.1f}% → {brfss['weighted']['prevalence_weighted']*100:.1f}%; OR стресса {brfss['weighted']['terms']['high_stress']['or']:.2f} ({brfss['weighted']['terms']['high_stress']['ci_low']:.2f}–{brfss['weighted']['terms']['high_stress']['ci_high']:.2f}), активности {brfss['weighted']['terms']['active']['or']:.2f} ({brfss['weighted']['terms']['active']['ci_low']:.2f}–{brfss['weighted']['terms']['active']['ci_high']:.2f}). SE design-based (Taylor, страты/PSU, t-CI); df = {brfss['weighted']['df_design']}; в публичном BRFSS _PSU уникален, поэтому кластер-робастность ограничена.</p>
 <h3>AI4FoodDB · n = {ai4['n']}</h3>
 <table><thead><tr><th>Фактор</th><th>OR на 1 SD (95% CI)</th><th>p</th></tr></thead><tbody>
 <tr><td>Стресс (DASS-21)</td><td>{ai4['terms']['stress_score']['or']:.2f} ({ai4['terms']['stress_score']['ci_low']:.2f}–{ai4['terms']['stress_score']['ci_high']:.2f})</td><td>{phtml(ai4['terms']['stress_score']['p'])}</td></tr>

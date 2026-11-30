@@ -13,6 +13,7 @@ import analysis as A
 from clusters import CLUSTER_FEATURES, run_clusters
 from eda import NUMERIC, pca_analysis
 from meta import fisher_meta
+from survey import design_cov_logit, weighted_prevalence
 
 
 class ExtrasTest(unittest.TestCase):
@@ -66,6 +67,29 @@ class ExtrasTest(unittest.TestCase):
         self.assertTrue(rows)
         self.assertTrue(all("q" in r for r in rows))
         self.assertTrue(all(r["q"] >= r["p"] - 1e-12 for r in rows))
+
+    def test_weighted_prevalence_design(self):
+        y = np.array([0, 1, 0, 1, 1, 1, 0, 1], dtype=float)
+        w = np.array([1, 2, 1, 2, 1, 3, 1, 1], dtype=float)
+        strata = np.array([1, 1, 1, 1, 2, 2, 2, 2])
+        psu = np.array([1, 1, 2, 2, 1, 1, 2, 2])
+        out = weighted_prevalence(y, w, strata, psu)
+        self.assertAlmostEqual(out["estimate"], np.average(y, weights=w), places=6)
+        self.assertLessEqual(out["ci_low"], out["estimate"])
+        self.assertGreaterEqual(out["ci_high"], out["estimate"])
+        self.assertGreaterEqual(out["df"], 1)
+
+    def test_design_cov_shape(self):
+        rng = np.random.default_rng(2)
+        X = np.column_stack([np.ones(80), rng.normal(size=80)])
+        y = rng.integers(0, 2, size=80).astype(float)
+        p = rng.uniform(0.1, 0.9, size=80)
+        w = rng.uniform(1, 5, size=80)
+        strata = np.repeat([1, 2], 40)
+        psu = np.tile(np.repeat([1, 2], 20), 2)
+        cov, df = design_cov_logit(X, y, p, w, strata, psu)
+        self.assertEqual(cov.shape, (2, 2))
+        self.assertGreaterEqual(df, 1)
 
     def test_cache_freshness(self):
         with tempfile.TemporaryDirectory() as d:

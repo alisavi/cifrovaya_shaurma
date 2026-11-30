@@ -131,7 +131,7 @@ ML-B принимает: β, OR, 95% bootstrap CI, направление, си�
 11. Мета-анализ: Fisher-z, fixed/random effects, Q, I², τ² для связи
     «активность–ИМТ».
 11.1. Survey-веса: чувствительность к `WTMEC2YR` (NHANES) и `_LLCPWT`
-    (BRFSS); SE модельные, не design-based.
+    (BRFSS); SE design-based (Taylor, страты/PSU, t-CI); в BRFSS _PSU уникален, кластер-робастность ограничена.
 12. КТ-2: заморозка `data/processed/nhanes_freeze.json` (n, события, sha256).
 13. Проверка checker по `shared/rubric/practice-v1.json`.
 
@@ -151,7 +151,8 @@ works/w1-hab/
   eda.py                     EDA, PCA и традиционные тесты
   clusters.py                k-means, PCA-карта, профили когорт
   meta.py                    Fisher-z мета-анализ
-  tests/                     extras: PCA, meta, clusters, cache, AUC CI
+  survey.py                  Taylor linearization для страт/PSU
+  tests/                     extras: PCA, meta, clusters, survey, cache, AUC CI
   notebook.ipynb
   requirements.txt
   ml_a/                      контракт, Pipeline, тесты, handover
