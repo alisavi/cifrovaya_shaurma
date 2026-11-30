@@ -104,7 +104,8 @@ def _summary_markdown(
         "- Именно эта таблица записана в `out/factors.csv` "
         "(`ci_scope = train; test excluded`). `handover/factors_mlb.csv` — "
         "исходная ML-B-выгрузка с теми же числами.",
-        "- Полная выборка (n = 3984) больше **не** используется для OR/CI.",
+        f"- Полная выборка (n = {contract['split']['n_train'] + contract['split']['n_test']}) "
+        "больше **не** используется для OR/CI.",
         "",
         "## Контракт и модель",
         "",
@@ -409,7 +410,9 @@ def main() -> int:
     ).drop(columns="_order")
 
     mla_comparison: list[dict] = []
-    mla_factor_path = ROOT / "out" / "factors.csv"
+    # Full-sample ML-A table (sensitivity); written by analysis.py. Do not read
+    # out/factors.csv here: after integration it already holds the ML-B table.
+    mla_factor_path = HANDOVER / "factors_mla_full.csv"
     if mla_factor_path.exists():
         mla_factors = pd.read_csv(mla_factor_path, encoding="utf-8")
         mla_factors["level"] = mla_factors["level"].fillna("").astype(str)

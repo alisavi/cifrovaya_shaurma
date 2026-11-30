@@ -3,9 +3,9 @@
   "frozen_at": "2026-11-30",
   "source": "https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2017",
   "license": "Public domain (U.S. Government work)",
-  "n": 3984,
-  "events": 1726,
-  "prevalence": 0.43323293172690763,
+  "n": 4082,
+  "events": 1769,
+  "prevalence": 0.4333659970602646,
   "features": [
     "log_kcal",
     "log_prot",
@@ -59,9 +59,9 @@
   "split": {
     "test_size": 0.25,
     "seed": 42,
-    "n_train": 2988,
-    "n_test": 996,
-    "test_events": 432
+    "n_train": 3061,
+    "n_test": 1021,
+    "test_events": 442
   },
   "cleaning": {
     "imputation": "none (complete-case); no mean/median filling",
@@ -87,82 +87,93 @@
         "removed": 701
       },
       {
+        "step": "нет измеренного ИМТ (целевая)",
+        "n": 4353,
+        "removed": 33
+      },
+      {
         "step": "ИМТ 10–70",
         "n": 4351,
-        "removed": 35
+        "removed": 2
       },
       {
         "step": "систолическое 60–250",
-        "n": 4226,
-        "removed": 125
+        "n": 4351,
+        "removed": 0
       },
       {
         "step": "диастолическое 30–150",
-        "n": 4211,
-        "removed": 15
+        "n": 4349,
+        "removed": 2
       },
       {
         "step": "пульс 30–200",
-        "n": 4211,
+        "n": 4349,
         "removed": 0
       },
       {
         "step": "сон 0–16 ч",
-        "n": 4180,
-        "removed": 31
+        "n": 4349,
+        "removed": 0
       },
       {
         "step": "калории 400–6000",
-        "n": 4120,
-        "removed": 60
+        "n": 4285,
+        "removed": 64
       },
       {
         "step": "complete-case по модели",
-        "n": 3984,
-        "removed": 136
+        "n": 4082,
+        "removed": 203
       }
     ],
     "outlier_rules": [
       {
         "variable": "BMXBMI",
         "rule": "ИМТ 10–70",
-        "removed": 35
+        "removed": 2,
+        "missing_kept": 0
       },
       {
         "variable": "SBP",
         "rule": "систолическое 60–250",
-        "removed": 125
+        "removed": 0,
+        "missing_kept": 125
       },
       {
         "variable": "DBP",
         "rule": "диастолическое 30–150",
-        "removed": 15
+        "removed": 2,
+        "missing_kept": 132
       },
       {
         "variable": "BPXPLS",
         "rule": "пульс 30–200",
-        "removed": 0
+        "removed": 0,
+        "missing_kept": 113
       },
       {
         "variable": "SLD012",
         "rule": "сон 0–16 ч",
-        "removed": 31
+        "removed": 0,
+        "missing_kept": 32
       },
       {
         "variable": "DR1TKCAL",
         "rule": "калории 400–6000",
-        "removed": 60
+        "removed": 64,
+        "missing_kept": 0
       }
     ]
   },
   "files": {
     "model_dataset.csv": {
-      "sha256": "cea4b68e0a62cae195ce2cb7d1ef6c091ceac2f101e048d6477340fb4950e29f",
-      "bytes": 833281
+      "sha256": "b8a66fddfbc573d85102283621e19cfa371b15cafbea9cdbf4226e5e5b140878",
+      "bytes": 861609
     },
     "test_set.csv": {
-      "sha256": "00d01864f9e3fc9aeb215691083db3a27528345482a8fc56b90538ee15f91731",
-      "bytes": 202635
+      "sha256": "6673d1402d59f16afc30d3bde5ec94edb0bae0b627b717282d9c7efe343d0766",
+      "bytes": 209579
     }
   },
   "note": "Заморозка КТ-2: датасет не редактируется после этой даты. Любое изменение — новая версия с новым sha256."

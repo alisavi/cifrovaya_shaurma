@@ -1,7 +1,7 @@
 """Stability checks for ML-B: alternative splits, subsamples, CV, block ranks.
 
 These are sensitivity analyses. The reported model metric stays the handover
-test AUC on the fixed 996-row test set; alternative splits below are labelled
+test AUC on the fixed held-out test set; alternative splits below are labelled
 as such and never replace the contract.
 """
 

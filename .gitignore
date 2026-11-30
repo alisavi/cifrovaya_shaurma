@@ -34,3 +34,8 @@ Thumbs.db
 .vscode/
 .idea/
 .directory
+
+# AI4FoodDB: CC BY-NC-ND 4.0 — производные (очищенные) данные не публикуются;
+# хранятся локально, sha256 для проверки — в PASSPORT.md
+data/processed/ai4_clean.csv
+data/processed/ai4_clean.parquet

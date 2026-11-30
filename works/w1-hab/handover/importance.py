@@ -48,7 +48,7 @@ def main() -> int:
 
     rows = []
     for index, encoded_name in enumerate(perm.names):
-        mean, low, high = perm.drop([index], args.repeats, rng)
+        mean, low, high = perm.drop([index], args.repeats, rng, bootstrap=True)
         raw = raw_of_encoded(encoded_name)
         rows.append(
             {
@@ -69,7 +69,7 @@ def main() -> int:
     blocks = block_indices(perm.names, contract["feature_to_block"])
     block_rows = []
     for block in contract["block_order"]:
-        mean, low, high = perm.drop(blocks[block], args.repeats, rng)
+        mean, low, high = perm.drop(blocks[block], args.repeats, rng, bootstrap=True)
         block_rows.append(
             {
                 "block": block,

@@ -45,14 +45,26 @@ def weighted_prevalence(
     strata: np.ndarray,
     psu: np.ndarray,
     alpha: float = 0.05,
+    domain: np.ndarray | None = None,
 ) -> dict:
-    """Design-based weighted proportion with a t CI."""
+    """Design-based weighted proportion with a t CI.
+
+    Without ``domain`` the rows with w > 0 are analysed as a subset. With a
+    boolean ``domain`` the estimate is a domain (subpopulation) estimate:
+    all rows stay in the design, out-of-domain rows contribute 0, so every
+    PSU counts towards the variance and the design df.
+    """
     y = np.asarray(y, dtype=float)
     w = np.asarray(w, dtype=float)
     strata = np.asarray(strata)
     psu = np.asarray(psu)
-    mask = w > 0
-    y, w, strata, psu = y[mask], w[mask], strata[mask], psu[mask]
+    if domain is None:
+        mask = w > 0
+        y, w, strata, psu = y[mask], w[mask], strata[mask], psu[mask]
+    else:
+        mask = np.asarray(domain, dtype=bool) & (w > 0)
+        w = np.where(mask, w, 0.0)
+        y = np.where(mask, y, 0.0)
     total = float(w.sum())
     prev = float(np.sum(w * y) / total)
     totals = _psu_totals(w * (y - prev), strata, psu)

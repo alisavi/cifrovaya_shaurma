@@ -202,9 +202,42 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def paq_parts() -> dict[str, tuple[str, str, str]]:
+    """PAQ_J activity domains: (yes/no flag, days per week, minutes per day)."""
+    return {
+        "vig": ("PAQ605", "PAQ610", "PAD615"),
+        "mod": ("PAQ620", "PAQ625", "PAD630"),
+        "vigr": ("PAQ650", "PAQ655", "PAD660"),
+        "modr": ("PAQ665", "PAQ670", "PAD675"),
+    }
+
+
+def activity_minutes(paq: pd.DataFrame, flag: str, days: str, minutes: str) -> pd.Series:
+    """Minutes/week for one PAQ domain with NHANES special codes as missing.
+
+    flag: 1 = yes, 2 = no, 7/9 = refused/don't know -> missing.
+    days: 1-7; 77/99 -> missing. minutes: 10-1440; 7777/9999 -> missing.
+    "No" means 0 minutes; "yes" with a refused day or minute count is missing,
+    not zero and not 99 x 9999.
+    """
+    f = paq[flag]
+    d = paq[days].where(paq[days].between(1, 7))
+    m = paq[minutes].where(paq[minutes].between(0, 1440))
+    out = pd.Series(np.nan, index=paq.index)
+    out[f == 2] = 0.0
+    yes = f == 1
+    out[yes] = d[yes] * m[yes]
+    return out
+
+
 def clean_replace(df: pd.DataFrame, col: str, bad=(7, 9)) -> None:
     if col in df:
         df[col] = df[col].where(~df[col].isin(bad))
+
+
+def nfmt(x) -> str:
+    """Integer with a thin-space thousands separator: 2988 -> '2 988'."""
+    return f"{int(x):,}".replace(",", " ")
 
 
 def fmt(x, nd=2):
@@ -244,7 +277,10 @@ def prepare_nhanes():
     ].merge(bmx[["SEQN", "BMXBMI"]], on="SEQN", how="left")
 
     bpx["SBP"] = bpx[["BPXSY1", "BPXSY2", "BPXSY3"]].mean(axis=1)
-    bpx["DBP"] = bpx[["BPXDI1", "BPXDI2", "BPXDI3"]].mean(axis=1)
+    # A diastolic reading of 0 mmHg is a measurement artefact (Korotkoff sounds
+    # heard down to zero), not a value: drop it before averaging the readings.
+    dia = bpx[["BPXDI1", "BPXDI2", "BPXDI3"]]
+    bpx["DBP"] = dia.where(dia > 0).mean(axis=1)
     df = df.merge(bpx[["SEQN", "SBP", "DBP", "BPXPLS"]], on="SEQN", how="left")
 
     df = df.merge(
@@ -252,6 +288,7 @@ def prepare_nhanes():
             [
                 "SEQN",
                 "DR1DRSTZ",
+                "WTDRD1",
                 "DR1TKCAL",
                 "DR1TPROT",
                 "DR1TTFAT",
@@ -267,18 +304,8 @@ def prepare_nhanes():
     df = df.merge(slq[["SEQN", "SLD012", "SLQ120", "SLQ050"]], on="SEQN", how="left")
 
     # Physical activity: work + recreational, moderate-equivalent minutes/week
-    paq["vig"] = (
-        paq["PAQ610"].fillna(0).where(paq["PAQ605"] == 1, 0) * paq["PAD615"].fillna(0)
-    )
-    paq["mod"] = (
-        paq["PAQ625"].fillna(0).where(paq["PAQ620"] == 1, 0) * paq["PAD630"].fillna(0)
-    )
-    paq["vigr"] = (
-        paq["PAQ655"].fillna(0).where(paq["PAQ650"] == 1, 0) * paq["PAD660"].fillna(0)
-    )
-    paq["modr"] = (
-        paq["PAQ670"].fillna(0).where(paq["PAQ665"] == 1, 0) * paq["PAD675"].fillna(0)
-    )
+    for name, minutes in paq_parts().items():
+        paq[name] = activity_minutes(paq, *minutes)
     paq["mvpa"] = 2 * (paq["vig"] + paq["vigr"]) + (paq["mod"] + paq["modr"])
     paq["sed"] = paq["PAD680"].where(paq["PAD680"] < 1440)
     df = df.merge(paq[["SEQN", "mvpa", "sed"]], on="SEQN", how="left")
@@ -294,18 +321,26 @@ def prepare_nhanes():
     df = df.merge(smq[["SEQN", "SMQ020"]], on="SEQN", how="left")
 
     duplicates_raw = int(df["SEQN"].duplicated().sum())
+    # Full design frame (every DEMO_J participant) for domain estimation:
+    # variance must be computed over all PSUs, not only the analytic subset.
+    design = df[["SEQN", "SDMVSTRA", "SDMVPSU", "WTDRD1", "WTMEC2YR"]].copy()
 
-    # outcomes
-    df["obesity"] = (df["BMXBMI"] >= 30).astype(int)
-    df["hypertension"] = (
-        (df["SBP"] >= 130) | (df["DBP"] >= 80) | (df["BPQ050A"] == 1)
-    ).astype(int)
-    df["hypertension_140_90"] = (
-        (df["SBP"] >= 140) | (df["DBP"] >= 90) | (df["BPQ050A"] == 1)
-    ).astype(int)
-    df["high_pulse"] = (df["BPXPLS"] > 90).astype(int)
-    df["high_pulse_80"] = (df["BPXPLS"] >= 80).astype(int)
-    df["sleep_disorder"] = (df["SLQ050"] == 1).astype(int)
+    # outcomes: missing source -> missing label (never a silent 0)
+    def label(cond, known):
+        return cond.astype(float).where(known)
+
+    bp_known = df["SBP"].notna() & df["DBP"].notna()
+    on_meds = df["BPQ050A"] == 1
+    df["obesity"] = label(df["BMXBMI"] >= 30, df["BMXBMI"].notna())
+    df["hypertension"] = label(
+        (df["SBP"] >= 130) | (df["DBP"] >= 80) | on_meds, bp_known | on_meds
+    )
+    df["hypertension_140_90"] = label(
+        (df["SBP"] >= 140) | (df["DBP"] >= 90) | on_meds, bp_known | on_meds
+    )
+    df["high_pulse"] = label(df["BPXPLS"] > 90, df["BPXPLS"].notna())
+    df["high_pulse_80"] = label(df["BPXPLS"] >= 80, df["BPXPLS"].notna())
+    df["sleep_disorder"] = label(df["SLQ050"] == 1, df["SLQ050"].isin([1, 2]))
 
     steps = []
     n0 = len(df)
@@ -330,12 +365,28 @@ def prepare_nhanes():
         ("SLD012", 0, 16, "сон 0–16 ч"),
         ("DR1TKCAL", 400, 6000, "калории 400–6000"),
     ]
+    # The target must be measured; this is a missing-data step, not an outlier.
+    before = len(d)
+    d = d[d["BMXBMI"].notna()]
+    steps.append({"step": "нет измеренного ИМТ (целевая)", "n": len(d), "removed": before - len(d)})
+
+    # Outlier rules remove only out-of-range values. Missing values are kept
+    # here (a missing BP must not drop someone from the obesity model) and are
+    # handled by the complete-case step only if the column is a model feature.
     outliers = []
-    for col, lo, hi, label in outlier_rules:
+    for col, lo, hi, rule in outlier_rules:
         before = len(d)
-        d = d[d[col].between(lo, hi)]
-        outliers.append({"variable": col, "rule": label, "removed": before - len(d)})
-        steps.append({"step": f"{label}", "n": len(d), "removed": before - len(d)})
+        missing_kept = int(d[col].isna().sum())
+        d = d[d[col].isna() | d[col].between(lo, hi)]
+        outliers.append(
+            {
+                "variable": col,
+                "rule": rule,
+                "removed": before - len(d),
+                "missing_kept": missing_kept,
+            }
+        )
+        steps.append({"step": f"{rule}", "n": len(d), "removed": before - len(d)})
 
     d = d.copy()
     d["fiber_density"] = d["DR1TFIBE"] / np.maximum(d["DR1TKCAL"], 1) * 1000
@@ -416,6 +467,7 @@ def prepare_nhanes():
         "n_raw": n0,
         "duplicates": duplicates_raw,
         "duplicates_model": duplicates_model,
+        "design": design,
     }
 
 
@@ -479,13 +531,66 @@ def calibration_stats(y_true, p, n_bins=10):
     }
 
 
-def weighted_sensitivity(df: pd.DataFrame) -> dict:
-    """Design-based survey estimate for key NHANES factors.
+def paired_block_differences(perm, blocks, lead, repeats, rng) -> dict:
+    """Paired bootstrap of ΔAUC(lead) − ΔAUC(other) on the same test resample.
 
-    Uses WTMEC2YR with the NHANES strata/PSU design and Taylor linearization.
+    A direct test of H1: overlap of two marginal CIs is a conservative and
+    indirect criterion; the paired difference uses one resample per draw.
     """
-    d = df[df["WTMEC2YR"] > 0].copy()
-    w = d["WTMEC2YR"].astype(float)
+    n = len(perm.X)
+    others = [b for b in blocks if b not in (lead, "контроль")]
+    draws = {b: [] for b in others}
+    while len(draws[others[0]]) < repeats:
+        rows = rng.integers(0, n, n)
+        if len(np.unique(perm.y[rows])) < 2:
+            continue
+        state = rng.integers(0, 2**32 - 1)
+        lead_drop = perm._permuted_drop(rows, blocks[lead], np.random.default_rng(state))
+        for b in others:
+            other = perm._permuted_drop(rows, blocks[b], np.random.default_rng(state))
+            draws[b].append(lead_drop - other)
+    out = {}
+    for b, vals in draws.items():
+        vals = np.asarray(vals)
+        out[b] = {
+            "diff_mean": float(vals.mean()),
+            "ci_low": float(np.percentile(vals, 2.5)),
+            "ci_high": float(np.percentile(vals, 97.5)),
+            "share_positive": float((vals > 0).mean()),
+            "n_columns_lead": int(len(blocks[lead])),
+            "n_columns_other": int(len(blocks[b])),
+        }
+    return out
+
+
+def variance_inflation(X: pd.DataFrame, num) -> dict:
+    """VIF of standardised numeric features on train (collinearity check)."""
+    Z = X[list(num)].astype(float)
+    Z = (Z - Z.mean()) / Z.std(ddof=0)
+    out = {}
+    for c in Z.columns:
+        others = Z.drop(columns=c).to_numpy()
+        target = Z[c].to_numpy()
+        A_ = np.column_stack([np.ones(len(Z)), others])
+        beta, *_ = np.linalg.lstsq(A_, target, rcond=None)
+        resid = target - A_ @ beta
+        r2 = 1 - resid.var() / target.var()
+        out[c] = float(1 / max(1e-12, 1 - r2))
+    return out
+
+
+def weighted_sensitivity(df: pd.DataFrame, design: pd.DataFrame) -> dict:
+    """Design-based survey estimate for key NHANES factors (domain analysis).
+
+    The model uses the day-1 dietary recall, so the correct weight is the
+    dietary day-1 weight WTDRD1 (the weight of the smallest subsample used),
+    not the MEC weight. The analytic sample is treated as a *domain* of the
+    full DEMO_J design: rows outside it keep their strata/PSU with weight 0,
+    so the Taylor variance and design df are computed over all PSUs instead
+    of over a subset.
+    """
+    d = df[df["WTDRD1"] > 0].copy()
+    w = d["WTDRD1"].astype(float)
     w = w / w.mean()  # normalize for numerical stability; point estimates unchanged
     num = [
         "log_kcal", "log_prot", "log_fat", "log_carb", "log_fiber",
@@ -503,14 +608,24 @@ def weighted_sensitivity(df: pd.DataFrame) -> dict:
     m = smf.glm(
         formula, data=d, family=sm.families.Binomial(), freq_weights=w
     ).fit(disp=0)
-    cov, df_design = design_cov_logit(
-        m.model.exog,
-        m.model.endog,
-        m.fittedvalues,
-        w.to_numpy(),
-        d["SDMVSTRA"].to_numpy(),
-        d["SDMVPSU"].to_numpy(),
-    )
+
+    # Expand to the full design: out-of-domain rows get weight 0 (zero score
+    # and zero Hessian contribution) but keep their stratum/PSU.
+    full = design[["SEQN", "SDMVSTRA", "SDMVPSU"]].reset_index(drop=True)
+    pos = pd.Series(np.arange(len(full)), index=full["SEQN"])
+    at = pos.loc[d["SEQN"].to_numpy()].to_numpy()
+    k = m.model.exog.shape[1]
+    X_full = np.zeros((len(full), k))
+    y_full = np.zeros(len(full))
+    p_full = np.zeros(len(full))
+    w_full = np.zeros(len(full))
+    X_full[at] = m.model.exog
+    y_full[at] = m.model.endog
+    p_full[at] = np.asarray(m.fittedvalues)
+    w_full[at] = w.to_numpy()
+    strata = full["SDMVSTRA"].to_numpy()
+    psu = full["SDMVPSU"].to_numpy()
+    cov, df_design = design_cov_logit(X_full, y_full, p_full, w_full, strata, psu)
     lo, hi = design_ci(m.params.to_numpy(), cov, df_design)
     names = list(m.model.exog_names)
     keys = [
@@ -533,23 +648,24 @@ def weighted_sensitivity(df: pd.DataFrame) -> dict:
             "ci_low": float(np.exp(lo[i])),
             "ci_high": float(np.exp(hi[i])),
         }
-    prev = weighted_prevalence(
-        d["obesity"].to_numpy(),
-        w.to_numpy(),
-        d["SDMVSTRA"].to_numpy(),
-        d["SDMVPSU"].to_numpy(),
-    )
+    domain = np.zeros(len(full), dtype=bool)
+    domain[at] = True
+    prev = weighted_prevalence(y_full, w_full, strata, psu, domain=domain)
     return {
         "n": int(len(d)),
+        "weight": "WTDRD1",
+        "n_design": int(len(full)),
         "prevalence_unweighted": float(d["obesity"].mean()),
         "prevalence_weighted": float(prev["estimate"]),
         "prevalence_ci": [float(prev["ci_low"]), float(prev["ci_high"])],
         "df_design": int(df_design),
         "terms": terms,
         "note": (
-            "WTMEC2YR; страты SDMVSTRA и PSU SDMVPSU; Taylor linearization, "
-            "t-CI с df = PSU − страты. Это design-based оценка, но не полный "
-            "survey-пакет: веса и дизайн учтены для точечных оценок и SE."
+            "WTDRD1 (вес 24-ч дневника дня 1 — самой малой подвыборки, которую "
+            "использует модель); страты SDMVSTRA и PSU SDMVPSU; domain-анализ: "
+            "строки вне аналитической выборки остаются в дизайне с весом 0; "
+            "Taylor linearization, t-CI с df = PSU − страты. Это design-based "
+            "оценка, но не полный survey-пакет."
         ),
     }
 
@@ -587,7 +703,7 @@ def fit_primary(prep):
         Pipeline(
             [
                 ("pre", clone(pre)),
-                ("lr", LogisticRegression(max_iter=2000, random_state=SEED)),
+                ("lr", LogisticRegression(penalty=None, max_iter=2000, random_state=SEED)),
             ]
         ),
         Xtr,
@@ -601,14 +717,14 @@ def fit_primary(prep):
     Xm = pre_full.transform(X)
     Xm = Xm.toarray() if sparse.issparse(Xm) else np.asarray(Xm)
     names = list(pre_full.get_feature_names_out())
-    lr_full = LogisticRegression(max_iter=2000, random_state=SEED).fit(Xm, y)
+    lr_full = LogisticRegression(penalty=None, max_iter=2000, random_state=SEED).fit(Xm, y)
     coef = lr_full.coef_[0]
 
     rng = np.random.default_rng(SEED)
     boot = []
     for _ in range(N_BOOT_EFF):
         idx = rng.integers(0, len(y), len(y))
-        m = LogisticRegression(max_iter=2000, random_state=SEED).fit(Xm[idx], y[idx])
+        m = LogisticRegression(penalty=None, max_iter=2000, random_state=SEED).fit(Xm[idx], y[idx])
         boot.append(m.coef_[0])
     boot = np.array(boot)
     ci_low, ci_high = np.percentile(boot, [2.5, 97.5], axis=0)
@@ -617,12 +733,19 @@ def fit_primary(prep):
     # ---- permutation importance (individual encoded features + whole blocks) ----
     perm = EncodedPermutation(pipe, Xte, yte)
     idx_by_name = {name: index for index, name in enumerate(perm.names)}
+    # CIs bootstrap the test rows *and* shuffle, so they include sampling
+    # uncertainty of the 25% test set, not only shuffle noise.
     indiv = {
-        name: perm.drop([index], N_PERM_EFF, rng)
+        name: perm.drop([index], N_PERM_EFF, rng, bootstrap=True)
         for name, index in idx_by_name.items()
     }
     blocks = block_indices(perm.names, prep["block_map"])
-    block_imp = {block: perm.drop(cols, N_PERM_EFF, rng) for block, cols in blocks.items()}
+    block_imp = {
+        block: perm.drop(cols, N_PERM_EFF, rng, bootstrap=True)
+        for block, cols in blocks.items()
+    }
+    block_diff = paired_block_differences(perm, blocks, "питание", N_PERM_EFF, rng)
+    vif = variance_inflation(Xtr, num)
 
     # ---- factor table ----
     rows = []
@@ -703,7 +826,7 @@ def fit_primary(prep):
         p2 = Pipeline(
             [
                 ("pre", clone(pre2)),
-                ("lr", LogisticRegression(max_iter=2000, random_state=SEED)),
+                ("lr", LogisticRegression(penalty=None, max_iter=2000, random_state=SEED)),
             ]
         ).fit(X2tr, y2tr)
         pp2 = p2.predict_proba(X2te)[:, 1]
@@ -728,7 +851,7 @@ def fit_primary(prep):
         "p": float(_p_act),
         "measure": "log MVPA vs BMI, measured",
     }
-    weighted = weighted_sensitivity(df)
+    weighted = weighted_sensitivity(df, prep["design"])
 
     return {
         "df": df,
@@ -766,6 +889,8 @@ def fit_primary(prep):
         "indiv": indiv,
         "blocks": block_imp,
         "blocks_cols": blocks,
+        "block_diff": block_diff,
+        "vif": vif,
         "secondary": secondary,
         "features": feats,
     }
@@ -835,7 +960,7 @@ def traditional(df, full_cv):
     auc_score = float(roc_auc_score(d["obesity"], score))
     flags = d[["fiber_low", "sleep_short", "stress_high", "activity_low"]].astype(int)
     cv_flags = cross_val_score(
-        LogisticRegression(max_iter=1000),
+        LogisticRegression(penalty=None, max_iter=1000),
         flags,
         d["obesity"],
         cv=5,
@@ -920,9 +1045,11 @@ def prepare_brfss():
 def external_brfss():
     df = prepare_brfss()
     d = df.copy()
+    # 77/99 (refused/don't know) and 9 (DK/refused/missing) are missing, not
+    # "low stress" / "inactive": keep them NaN so dropna() below removes them.
     d["stress_days"] = d["MENTHLTH"].replace({88: 0, 77: np.nan, 99: np.nan})
-    d["high_stress"] = (d["stress_days"] >= 14).astype(float)
-    d["active"] = (d["_TOTINDA"] == 1).astype(float)
+    d["high_stress"] = (d["stress_days"] >= 14).astype(float).where(d["stress_days"].notna())
+    d["active"] = (d["_TOTINDA"] == 1).astype(float).where(d["_TOTINDA"].isin([1, 2]))
     d["obese"] = ((d["_BMI5"] >= 3000) & (d["_BMI5"] <= 6000)).astype(float)
     d.loc[~d["_BMI5"].between(1200, 6000), "obese"] = np.nan
     d["age"] = d["_AGE80"]
@@ -956,7 +1083,7 @@ def external_brfss():
         drop_first=True,
     )
     cv = cross_val_score(
-        LogisticRegression(max_iter=2000), X, d["obese"], cv=5, scoring="roc_auc"
+        LogisticRegression(penalty=None, max_iter=2000), X, d["obese"], cv=5, scoring="roc_auc"
     )
     out = {}
     for term in ["high_stress", "active"]:
@@ -1070,7 +1197,7 @@ def external_ai4food():
         Pipeline(
             [
                 ("sc", StandardScaler()),
-                ("lr", LogisticRegression(max_iter=2000, random_state=SEED)),
+                ("lr", LogisticRegression(penalty=None, max_iter=2000, random_state=SEED)),
             ]
         ),
         X,
@@ -1223,7 +1350,7 @@ def write_freeze(prep, primary):
     return payload
 
 
-def write_passport():
+def write_passport(n_model: int | None = None):
     paths = [
         RAW / "nhanes" / "DEMO_J.xpt",
         RAW / "nhanes" / "BMX_J.xpt",
@@ -1251,6 +1378,7 @@ def write_passport():
 
     rows = "\n".join(f"| `{f}` | {s:,} | `{h}` |" for f, s, h in files)
 
+    n_model_txt = f"{n_model:,}".replace(",", " ") if n_model else "—"
     text = f"""# Паспорт источника — w1-hab
 
 Дата сборки: {datetime.now(timezone.utc).strftime('%Y-%m-%d')}
@@ -1293,7 +1421,7 @@ BRFSS и AI4FoodDB используются как внешние проверк
 
 **Важно:** 50 / 54.5 / 20.2 / 31% — это AI4FoodDB baseline V0
 (DS1/DS6/DS2, n=99–100) из корневого `PASSPORT.md`, а не NHANES. Основная
-модель ML-A построена на NHANES 2017–2018 (n=3 984), где измерены все четыре
+модель ML-A построена на NHANES 2017–2018 (n={n_model_txt}), где измерены все четыре
 блока; BRFSS и AI4FoodDB — независимые внешние проверки. Разница циклов
 NHANES (2017–2018 vs 2021–2023 в корневом паспорте) — известное ограничение.
 `DS2.insomnia/somnolence` и Oviedo — только внешний secondary, не primary.
@@ -1315,10 +1443,10 @@ NHANES (2017–2018 vs 2021–2023 в корневом паспорте) — и�
 | SLQ120 | чувство восстановления после сна | 1 всегда … 5 никогда | 7/9 — пропуск |
 | SLQ050 | диагноз нарушения сна | 1 да, 2 нет | 7/9 — пропуск |
 | DPQ010–090 | пункты PHQ-9 | 0–3 | 7/9 — пропуск; среднее доступных пунктов |
-| PAQ/PAD | дни и минуты активности | мин/нед | >10080 мин/нед — не встречается |
+| PAQ/PAD | дни и минуты активности | мин/нед | дни 77/99, минуты 7777/9999, флаг 7/9 — пропуск; «нет» = 0 мин |
 | PAD680 | сидячее время | мин/день | ≥1440 — исключено |
 | BMXBMI | ИМТ | кг/м² | 10–70 |
-| BPXSY/BPXDI | САД/ДАД, среднее 1–3 измерений | мм рт. ст. | 60–250 / 30–150 |
+| BPXSY/BPXDI | САД/ДАД, среднее 1–3 измерений | мм рт. ст. | 60–250 / 30–150; ДАД = 0 — артефакт, пропуск до усреднения |
 | BPXPLS | пульс | уд/мин | 30–200 |
 | _BMI5 | ИМТ×100 (BRFSS) | кг/м²×100 | 1200–6000 |
 
@@ -1331,8 +1459,14 @@ NHANES (2017–2018 vs 2021–2023 в корневом паспорте) — и�
   поэтому используется среднее доступных пунктов (0–3) — это прокси
   эмоционального дистресса, а не валидированная шкала стресса.
 - Выбросы: физически невозможные значения исключены по правилам выше;
-  остальные экстремумы оставлены и логарифмированы (`log1p`).
+  остальные экстремумы оставлены и логарифмированы (`log1p`). Правила
+  выбросов удаляют только значения вне диапазона; пропуски на этом шаге не
+  удаляются и не считаются выбросами (пропуск АД не исключает человека из
+  модели ожирения). Строки без измеренного ИМТ — отдельный шаг очистки.
 - `DMDEDUC2`, `RIDRETH1`, `SMQ020`, `SLQ050`: коды 7/9 переведены в пропуски.
+- PAQ: коды отказа/«не знаю» (дни 77/99, минуты 7777/9999, флаг 7/9)
+  переведены в пропуски; ответ «нет» = 0 минут.
+- BRFSS: `MENTHLTH` 77/99 и `_TOTINDA` = 9 — пропуски, а не ответы.
 
 ## 6. Ограничения источника
 
@@ -1358,7 +1492,7 @@ NHANES (2017–2018 vs 2021–2023 в корневом паспорте) — и�
 - χ² и Cramér's V: категориальные контроли против ожирения.
 - PCA: scree, накопленная дисперсия, нагрузки; гармонизация массивов;
   мета-анализ Fisher-z для связи «активность–ИМТ».
-- Survey-веса: чувствительность к `WTMEC2YR` (NHANES) и `_LLCPWT` (BRFSS);
+- Survey-веса: чувствительность к `WTDRD1` (NHANES, вес 24-ч дневника; domain-анализ) и `_LLCPWT` (BRFSS);
   SE design-based (Taylor, страты/PSU, t-CI); в публичном BRFSS _PSU уникален,
   поэтому кластер-робастность ограничена.
 - p-значения сырые, q — Benjamini–Hochberg FDR внутри каждой таблицы; это
@@ -1829,6 +1963,91 @@ def load_mlb_factors(fallback: pd.DataFrame):
     return table, stability
 
 
+def hypothesis_verdicts(results, factors) -> dict:
+    """H1/H3 verdicts computed from the numbers, not typed by hand."""
+    primary = results["primary"]
+    brfss = results["brfss"]
+    ai4 = results["ai4food"]
+    blocks = primary["blocks"]
+    diff = primary["block_diff"]
+
+    def fr(feature):
+        r = factors[factors["feature"] == feature].iloc[0]
+        return float(r["or_per_sd"]), float(r["ci_low"]), float(r["ci_high"])
+
+    # H1: paired bootstrap difference nutrition − other habit block.
+    beats = {b: d["ci_low"] > 0 for b, d in diff.items()}
+    parts = ", ".join(
+        f"{b}: {d['diff_mean']:+.3f} ({d['ci_low']:+.3f}…{d['ci_high']:+.3f})"
+        for b, d in diff.items()
+    )
+    n_cols = {b: len(c) for b, c in primary["blocks_cols"].items()}
+    size_note = (
+        f"Блоки разного размера (питание — {n_cols.get('питание', 0)} признаков, "
+        f"стресс — {n_cols.get('стресс', 0)}): permutation целого блока "
+        "благоприятствует большим блокам, поэтому даже подтверждённое различие "
+        "нельзя читать как «питание важнее» в содержательном смысле."
+    )
+    if all(beats.values()):
+        h1 = (f"<b>H1 — формально подтверждена.</b> Парная bootstrap-разность ΔAUC "
+              f"(питание − блок) исключает 0 для всех блоков: {parts}. {size_note}")
+        h1_short = "H1 формально подтверждена (парная разность исключает 0), но блоки разного размера"
+    else:
+        not_beaten = [b for b, ok in beats.items() if not ok]
+        h1 = (f"<b>H1 — не подтверждена.</b> Парная bootstrap-разность ΔAUC "
+              f"(питание − блок): {parts}; для блока(ов) «{', '.join(not_beaten)}» "
+              f"95% CI разности включает 0, поэтому превосходство питания не доказано. "
+              f"{size_note}")
+        h1_short = f"H1 не подтверждена: разность с «{', '.join(not_beaten)}» включает 0"
+
+    # H2: PHQ-9 OR > 1 with CI excluding 1.
+    p_or, p_lo, p_hi = fr("phq_mean")
+    if p_lo > 1:
+        h2 = (f"<b>H2 — формально подтверждена, но хрупко.</b> OR PHQ-9 {p_or:.2f} "
+              f"({p_lo:.2f}–{p_hi:.2f}) на 1 SD: CI исключает 1, но нижняя граница "
+              "близка к 1, а permutation-вклад блока «стресс» неотличим от нуля. "
+              "PHQ-9 — прокси дистресса, не шкала стресса.")
+        h2_short = f"H2 формально подтверждена: OR PHQ-9 {p_or:.2f} ({p_lo:.2f}–{p_hi:.2f}), граница близка к 1"
+    else:
+        h2 = (f"<b>H2 — не подтверждена.</b> OR PHQ-9 {p_or:.2f} ({p_lo:.2f}–{p_hi:.2f}) "
+              "включает 1; направление не определено.")
+        h2_short = f"H2 не подтверждена: CI PHQ-9 ({p_lo:.2f}–{p_hi:.2f}) включает 1"
+
+    # H3: activity in each source; sign alone is not evidence.
+    m_or, m_lo, m_hi = fr("log_mvpa")
+    s_or, s_lo, s_hi = fr("sed")
+    b = brfss["terms"]["active"]
+    a = ai4["terms"]["log_met"]
+    sig = {
+        "NHANES (MVPA)": m_hi < 1,
+        "BRFSS": b["ci_high"] < 1,
+        "AI4FoodDB": a["ci_high"] < 1,
+    }
+    supported = [k for k, v in sig.items() if v]
+    detail = (
+        f"NHANES MVPA OR {m_or:.2f} ({m_lo:.2f}–{m_hi:.2f}); "
+        f"BRFSS «активен» OR {b['or']:.2f} ({b['ci_low']:.2f}–{b['ci_high']:.2f}); "
+        f"AI4FoodDB IPAQ OR {a['or']:.2f} ({a['ci_low']:.2f}–{a['ci_high']:.2f}), "
+        f"CV AUC модели AI4FoodDB {ai4['auc_cv']:.2f}"
+    )
+    if len(supported) >= 2:
+        h3 = f"<b>H3 — подтверждена.</b> CI исключает 1 в: {', '.join(supported)}. {detail}."
+        h3_short = f"H3 подтверждена в {', '.join(supported)}"
+    else:
+        where = ", ".join(supported) if supported else "ни одном массиве"
+        h3 = (
+            f"<b>H3 — не подтверждена.</b> Связь активности с ожирением (CI исключает 1) "
+            f"воспроизводится только в {where}: {detail}. Формальный критерий "
+            "«совпадение знака» выполнен, но знак точечной оценки при CI, включающем 1, "
+            "не является свидетельством репликации; модель AI4FoodDB не лучше случайной. "
+            f"В NHANES с ожирением связано сидячее время (OR {s_or:.2f}, "
+            f"{s_lo:.2f}–{s_hi:.2f}), а не MVPA."
+        )
+        h3_short = f"H3 не подтверждена: CI исключает 1 только в {where}"
+    return {"h1": h1, "h2": h2, "h3": h3, "h1_short": h1_short,
+            "h2_short": h2_short, "h3_short": h3_short}
+
+
 def build_report(results, checker=None, runtime_seconds=None):
     primary = results["primary"]
     trad = results["traditional"]
@@ -1843,6 +2062,7 @@ def build_report(results, checker=None, runtime_seconds=None):
     mlb_canonical = report_factors is not None
     if report_factors is None:
         report_factors = primary["factors"]
+    hv = hypothesis_verdicts(results, report_factors)
     figs = make_figures(primary, trad, factors=report_factors, eda=eda, prep=prep, clusters=clusters, meta=results["meta"])
 
     f = report_factors
@@ -1916,7 +2136,7 @@ def build_report(results, checker=None, runtime_seconds=None):
         for k, v in prep["dtypes"].items()
     )
     outlier_rows = "\n".join(
-        f"<tr><td><code>{o['variable']}</code></td><td>{o['rule']}</td><td>{o['removed']}</td></tr>"
+        f"<tr><td><code>{o['variable']}</code></td><td>{o['rule']}</td><td>{o['removed']}</td><td>{o.get('missing_kept', 0)}</td></tr>"
         for o in prep["outliers"]
     )
     score_rows = "\n".join(
@@ -2060,6 +2280,13 @@ def build_report(results, checker=None, runtime_seconds=None):
         reverse=True,
     )
     ranking_txt = " → ".join(f"{block_labels[b]} {v:.4f}" for b, v in ranked)
+    _habit = ["питание", "сон", "активность"]
+    _excl = [block_labels[b] for b in _habit if primary["blocks"][b][1] > 0]
+    _incl = [block_labels[b] for b in _habit if primary["blocks"][b][1] <= 0]
+    zero_txt = (
+        (f"95% CI исключает ноль: {', '.join(_excl)}. " if _excl else "")
+        + (f"95% CI включает ноль: {', '.join(_incl)}." if _incl else "")
+    )
 
     mlb_section_html = ""
     if stability:
@@ -2075,12 +2302,16 @@ def build_report(results, checker=None, runtime_seconds=None):
             else "направление не определено: 95% CI включает 1"
         )
         stress_conclusion = (
-            f"точечная положительная ассоциация (OR {phq['or_per_sd']:.2f}, "
+            f"слабая положительная ассоциация (OR {phq['or_per_sd']:.2f}, "
+            f"95% CI {phq['ci_low']:.2f}–{phq['ci_high']:.2f}); нижняя граница CI "
+            "близка к 1, поэтому вывод хрупкий"
+            if phq["direction"] == "positive"
+            else f"точечная ассоциация (OR {phq['or_per_sd']:.2f}, "
             f"95% CI {phq['ci_low']:.2f}–{phq['ci_high']:.2f}), но CI включает 1, "
             "поэтому направление не определено"
         )
         ci_note = (
-            "канонические OR/CI — train-only (n = 2 988), test исключён; "
+            f"канонические OR/CI — train-only (n = {nfmt(primary['n_train'])}), test исключён; "
             "полная таблица — <code>out/factors.csv</code>"
         )
     else:
@@ -2180,9 +2411,9 @@ li {{ margin:4px 0; }}
   <p><b>Цель.</b> Оценить <b>направление, силу и устойчивость</b> связи четырёх блоков привычек с ожирением (ИМТ ≥ 30) на репрезентативной по измерениям выборке NHANES; для каждого фактора дать OR, 95% CI и permutation-вклад, а ранжирование блоков проверить на устойчивость.</p>
   <p><b>Гипотезы и критерий опровержения.</b></p>
   <ul>
-    <li><b>H1.</b> Питание имеет больший permutation-вклад, чем сон, стресс и активность. Критерий: 95% CI питания не пересекается с CI остальных блоков. Если пересекается — H1 не подтверждена.</li>
+    <li><b>H1.</b> Питание имеет больший permutation-вклад, чем сон, стресс и активность. Критерий: 95% CI парной bootstrap-разности ΔAUC (питание − блок, на одних и тех же ресэмплах test) не включает 0 для сна, стресса и активности. Исходный критерий «CI не пересекаются» заменён: он косвенный и консервативный.</li>
     <li><b>H2.</b> PHQ-9 положительно связан с ожирением. Критерий: OR &gt; 1 и 95% CI не включает 1. Если включает — направление не определено.</li>
-    <li><b>H3.</b> Направление связи активности с ожирением воспроизводится в BRFSS 2024 и AI4FoodDB. Критерий: знак OR совпадает хотя бы в двух массивах; иначе — не воспроизведено.</li>
+    <li><b>H3.</b> Направление связи активности с ожирением воспроизводится в BRFSS 2024 и AI4FoodDB. Критерий: OR &lt; 1 и 95% CI не включает 1 хотя бы в двух массивах; иначе — не воспроизведено. Исходный критерий «совпадение знака» ужесточён: знак при CI, включающем 1, не информативен.</li>
   </ul>
   <p><b>Вопросы исследования.</b></p>
   <ol>
@@ -2207,6 +2438,7 @@ li {{ margin:4px 0; }}
     <li>Внешние массивы: в BRFSS высокий стресс OR {brfss['terms']['high_stress']['or']:.2f} ({brfss['terms']['high_stress']['ci_low']:.2f}–{brfss['terms']['high_stress']['ci_high']:.2f}), активность OR {brfss['terms']['active']['or']:.2f} ({brfss['terms']['active']['ci_low']:.2f}–{brfss['terms']['active']['ci_high']:.2f}); в AI4FoodDB связь стресса не определена (OR {ai4['terms']['stress_score']['or']:.2f}, CI включает 1).</li>
   </ul>
   <div class="note"><b>Осторожно:</b> калории и вода показывают обратные/неожиданные направления. Это типично для самоотчёта и наблюдательных данных: недоучёт еды у людей с ожирением и обратная причинность. Мы не интерпретируем это как защитный эффект.</div>
+  <div class="note"><b>Как читать OR питания.</b> Калории, белки, жиры, углеводы, клетчатка, калий и вода входят в модель одновременно и сильно коррелируют (VIF калорий на train = {primary['vif']['log_kcal']:.1f}; жиров {primary['vif']['log_fat']:.1f}, углеводов {primary['vif']['log_carb']:.1f}). Поэтому каждый OR — это связь «при тех же остальных нутриентах»: OR белка означает «больше белка при тех же калориях, жирах и углеводах» (эффект замещения), а не просто «больше белка». OR калорий при таком наборе не интерпретируется. Блок «питание» содержит {len(primary['blocks_cols']['питание'])} признаков против {len(primary['blocks_cols']['стресс'])} у стресса, поэтому его permutation-вклад структурно больше.</div>
 </div>
 
 <div class="card">
@@ -2236,7 +2468,7 @@ li {{ margin:4px 0; }}
     <table><thead><tr><th>Признак</th><th>Тип</th><th>Роль</th></tr></thead><tbody>{dtype_rows}</tbody></table>
   </details>
   <p class="small">Выбросы — значения вне физически возможного диапазона по единицам измерения:</p>
-  <table><thead><tr><th>Переменная</th><th>Правило</th><th>Удалено</th></tr></thead><tbody>{outlier_rows}</tbody></table>
+  <table><thead><tr><th>Переменная</th><th>Правило</th><th>Удалено (вне диапазона)</th><th>Пропусков оставлено</th></tr></thead><tbody>{outlier_rows}</tbody></table>
   <p class="small">Итог: {prep['n_raw']:,} строк в исходном файле → {primary['n_model']:,} в модели; событий {primary['events']:,} ({primary['prevalence']*100:.1f}%). Дубликатов по <code>SEQN</code> нет.</p>
   <img src="data:image/png;base64,{figs['dist']}" alt="Распределения ключевых переменных">
   <p class="small muted">Красная линия — порог: ИМТ 30 (исход), сон 7 ч, PHQ-9 1, MVPA 150 мин/нед (традиционные сравнения).</p>
@@ -2327,8 +2559,8 @@ li {{ margin:4px 0; }}
   <p class="small muted">Калибровка: предсказанная вероятность против наблюдаемой доли; идеал — диагональ. ECE = {primary['model']['calibration']['ece']:.3f}, slope = {primary['model']['calibration']['slope']:.2f}.</p>
   <p class="small">AUC {primary['model']['roc_auc']:.3f} — умеренная дискриминация. Этого достаточно, чтобы сравнивать вклады блоков, но недостаточно для индивидуального прогноза.</p>
   <h3>5.1. Чувствительность к survey-весам</h3>
-  <p>Основные оценки — без весов, чтобы сохранить простой complete-case дизайн. Для проверки чувствительности используем <code>WTMEC2YR</code>: доля ожирения меняется с {sw['prevalence_unweighted']*100:.1f}% до {sw['prevalence_weighted']*100:.1f}%. OR ниже — design-based: Taylor linearization по стратам/PSU, t-CI (df = {sw['df_design']}); это оценка с учётом дизайна, а не только весов.</p>
-  <table><thead><tr><th>Фактор</th><th>OR на 1 SD без весов (95% CI)</th><th>OR на 1 SD с WTMEC2YR (95% CI)</th></tr></thead><tbody>{sw_rows}</tbody></table>
+  <p>Основные оценки — без весов, чтобы сохранить простой complete-case дизайн. Для проверки чувствительности используем <code>WTDRD1</code> — вес 24-ч дневника дня 1, потому что модель использует диету (самая малая подвыборка); аналитическая выборка оценивается как domain полного дизайна NHANES: доля ожирения меняется с {sw['prevalence_unweighted']*100:.1f}% до {sw['prevalence_weighted']*100:.1f}%. OR ниже — design-based: Taylor linearization по стратам/PSU, t-CI (df = {sw['df_design']}); это оценка с учётом дизайна, а не только весов.</p>
+  <table><thead><tr><th>Фактор</th><th>OR на 1 SD без весов (95% CI)</th><th>OR на 1 SD с WTDRD1 (95% CI)</th></tr></thead><tbody>{sw_rows}</tbody></table>
 </div>
 
 {mlb_section_html}
@@ -2337,7 +2569,7 @@ li {{ margin:4px 0; }}
   <h2>6. Факторы: направление, сила, 95% CI</h2>
   <img src="data:image/png;base64,{figs['blocks']}" alt="Важность блоков">
   <table><thead><tr><th>Блок</th><th>Δ AUC</th><th>95% CI</th></tr></thead><tbody>{block_rows}</tbody></table>
-  <p>Ранжирование по точечным оценкам: {ranking_txt}. Все три интервала не включают ноль, но пересекаются, поэтому превосходство одного блока над другим не доказано. У стресса CI {primary['blocks']['стресс'][1]:.4f}–{primary['blocks']['стресс'][2]:.4f} — вклад неотличим от нуля. Контроль (возраст, раса и др.) ожидаемо важен и служит ориентиром.</p>
+  <p>Ранжирование по точечным оценкам: {ranking_txt}. {zero_txt} Интервалы пересекаются, а парная bootstrap-разность ΔAUC с питанием — в проверке H1, поэтому превосходство одного блока над другим не доказано. CI — bootstrap строк test + permutation (учитывает выборочную неопределённость test, а не только шум перестановок). У стресса CI {primary['blocks']['стресс'][1]:.4f}–{primary['blocks']['стресс'][2]:.4f} — вклад неотличим от нуля. Контроль (возраст, раса и др.) ожидаемо важен и служит ориентиром.</p>
   <img src="data:image/png;base64,{figs['forest']}" alt="Forest plot">
   <table><thead><tr><th>Фактор</th><th>Блок</th><th>OR (95% CI)</th><th>Направление</th><th>Сила</th><th>Δ AUC</th></tr></thead><tbody>{factors_rows}</tbody></table>
   <p class="small muted">OR — на 1 SD для числовых признаков (после log1p) и «уровень против референса» для категорий. {ci_note}.</p>
@@ -2402,7 +2634,7 @@ li {{ margin:4px 0; }}
   <table><thead><tr><th>Массив</th><th>n</th><th>r</th><th>95% CI</th></tr></thead><tbody>{meta_rows}</tbody></table>
   <table><thead><tr><th>Модель</th><th>r</th><th>95% CI</th></tr></thead><tbody>
     <tr><td>Fixed effects</td><td>{meta['fixed']['r']:.3f}</td><td>{meta['fixed']['ci_low']:.3f}–{meta['fixed']['ci_high']:.3f}</td></tr>
-    <tr><td>Random effects (DL)</td><td>{meta['random']['r']:.3f}</td><td>{meta['random']['ci_low']:.3f}–{meta['random']['ci_high']:.3f}</td></tr>
+    <tr><td>Random effects (DL, CI — HKSJ)</td><td>{meta['random']['r']:.3f}</td><td>{meta['random']['ci_low']:.3f}–{meta['random']['ci_high']:.3f}</td></tr>
   </tbody></table>
   <p class="small">Q = {meta['q']:.2f}, df = {meta['df']}, p(Q) = {meta['p_q']:.3f}, I² = {meta['i2']:.0f}%, τ² = {meta['tau2']:.4f}. {meta['note']}</p>
   <div class="note">Высокий I² означает, что общий эффект неоднороден и pooled-оценку нельзя читать как единый эффект для всех популяций.</div>
@@ -2423,7 +2655,7 @@ li {{ margin:4px 0; }}
 <div class="card">
   <h2>10. Выводы-гипотезы</h2>
   <ol>
-    <li><b>Питание — точечно самый сильный блок привычек</b> в этой выборке, но его CI пересекается с CI сна и активности: ранг не устойчив. Гипотеза для проверки: качество рациона (калий/овощи-фрукты, жиры, клетчатка) может быть связано с ожирением сильнее, чем сон, стресс и активность.</li>
+    <li><b>Питание — точечно самый сильный блок привычек</b> в этой выборке, но парная разность ΔAUC с другими блоками не везде исключает 0 (см. H1), а его CI пересекается с CI сна и активности: ранг не устойчив. Гипотеза для проверки: качество рациона (калий/овощи-фрукты, жиры, клетчатка) может быть связано с ожирением сильнее, чем сон, стресс и активность.</li>
     <li><b>У сна связь с ожирением сильнее для диагностированного нарушения сна</b> (OR {sleep_dx['or_per_sd']:.2f}, 95% CI {sleep_dx['ci_low']:.2f}–{sleep_dx['ci_high']:.2f}), чем для длительности (OR {sleep_h['or_per_sd']:.2f}, CI включает 1); это ассоциация, требующая продольной проверки.</li>
     <li><b>У активности связь с ожирением наблюдается в основном для сидячего времени</b>: OR {sed['or_per_sd']:.2f} ({sed['ci_low']:.2f}–{sed['ci_high']:.2f}); MVPA — OR {mvpa['or_per_sd']:.2f} ({mvpa['ci_low']:.2f}–{mvpa['ci_high']:.2f}). Это может быть следствием измерения и обратной причинности.</li>
     <li><b>Стресс-прокси:</b> в NHANES {stress_conclusion}; в BRFSS (OR {brfss['terms']['high_stress']['or']:.2f}) связь положительная, но permutation-вклад блока в NHANES неотличим от нуля, а в AI4FoodDB связь не определена. Гипотеза: связь слабая, возможно нелинейная, и требует лучшей шкалы стресса.</li>
@@ -2432,9 +2664,9 @@ li {{ margin:4px 0; }}
   </ol>
   <h3>Проверка гипотез</h3>
   <ul>
-    <li><b>H1 — не подтверждена.</b> 95% CI питания пересекается с CI сна и активности, поэтому превосходство питания не доказано.</li>
-    <li><b>H2 — не подтверждена.</b> OR PHQ-9 {phq['or_per_sd']:.2f} ({phq['ci_low']:.2f}–{phq['ci_high']:.2f}) включает 1; направление не определено.</li>
-    <li><b>H3 — частично.</b> Точечный OR активности ниже 1 во всех трёх массивах, но 95% CI исключает 1 только в BRFSS; в NHANES и AI4FoodDB — неясно.</li>
+    <li>{hv['h1']}</li>
+    <li>{hv['h2']}</li>
+    <li>{hv['h3']}</li>
   </ul>
   <h3>Как это помогает решить проблему</h3>
   <p>Работа даёт <b>приоритеты для проверки</b>: питание — точечно самый сильный блок, но ранг не устойчив; поэтому в профилактике нельзя опираться только на один блок. Когорты показывают, что высокий стресс и малоподвижность сочетаются с наибольшей долей ожирения, а низкий стресс и хороший сон — с наименьшей. Это не доказательство причинности, но <b>сужает пространство гипотез</b>: следующие шаги — продольные данные, лучшие шкалы стресса и проверка когорт на независимых выборках. Для практики это означает, что сравнивать блоки и когорты нужно честно, с 95% CI и оговоркой о наблюдательном дизайне.</p>
@@ -2470,10 +2702,11 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
     report_factors, stability = load_mlb_factors(primary["factors"])
     if report_factors is None:
         report_factors = primary["factors"]
+    hv = hypothesis_verdicts(results, report_factors)
     mlb_section_html = build_report_section(stability) if stability else ""
     mlb_canonical = stability is not None
     ci_note = (
-        "Канонические OR/CI — train-only (n = 2 988), test исключён; "
+        f"Канонические OR/CI — train-only (n = {nfmt(primary['n_train'])}), test исключён; "
         "<code>out/factors.csv</code>."
         if mlb_canonical
         else "OR/CI — полная выборка; <code>out/factors.csv</code>."
@@ -2646,7 +2879,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
         for k, v in prep["dtypes"].items()
     )
     outlier_rows = "\n".join(
-        f"<tr><td><code>{o['variable']}</code></td><td>{o['rule']}</td><td>{o['removed']}</td></tr>"
+        f"<tr><td><code>{o['variable']}</code></td><td>{o['rule']}</td><td>{o['removed']}</td><td>{o.get('missing_kept', 0)}</td></tr>"
         for o in prep["outliers"]
     )
 
@@ -2719,7 +2952,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 </tbody></table>
 <h2>0.1. Цель и проблема</h2>
 <p class="small"><b>Проблема:</b> ожирение многофакторно; неясно, какой блок привычек связан с ним сильнее и устойчиво ли ранжирование. <b>Цель:</b> оценить направление, силу и 95% CI связи четырёх блоков с ожирением и проверить устойчивость; выводы — только ассоциации и гипотезы.</p>
-<p class="small"><b>H1:</b> питание имеет больший permutation-вклад, чем сон/стресс/активность; критерий — CI не пересекаются. <b>H2:</b> PHQ-9 положительно связан с ожирением; критерий — OR &gt; 1 и CI не включает 1. <b>H3:</b> направление активности воспроизводится в BRFSS/AI4; критерий — совпадение знака хотя бы в двух массивах.</p>
+<p class="small"><b>H1:</b> питание имеет больший permutation-вклад, чем сон/стресс/активность; критерий — CI парной bootstrap-разности ΔAUC не включает 0. <b>H2:</b> PHQ-9 положительно связан с ожирением; критерий — OR &gt; 1 и CI не включает 1. <b>H3:</b> направление активности воспроизводится в BRFSS/AI4; критерий — OR &lt; 1 и CI не включает 1 хотя бы в двух массивах.</p>
 
 <h2>1. Данные и паспорт</h2>
 <table><thead><tr><th>Массив</th><th>Роль</th><th>Лицензия</th></tr></thead><tbody>
@@ -2739,7 +2972,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <details><summary>Типы признаков после очистки</summary>
 <table><thead><tr><th>Признак</th><th>Тип</th><th>Роль</th></tr></thead><tbody>{dtype_rows}</tbody></table>
 </details>
-<table><thead><tr><th>Переменная</th><th>Правило выброса</th><th>Удалено</th></tr></thead><tbody>{outlier_rows}</tbody></table>
+<table><thead><tr><th>Переменная</th><th>Правило выброса</th><th>Удалено (вне диапазона)</th><th>Пропусков оставлено</th></tr></thead><tbody>{outlier_rows}</tbody></table>
 <p class="small">Средним/медианой не заполняли; для модели — complete-case. Итог: {prep['n_raw']:,} → {primary['n_model']:,}; событий {primary['events']:,} ({primary['prevalence']*100:.1f}%). Дубликатов по SEQN нет.</p>
 
 <h2>2.1. EDA: описательные статистики и корреляции</h2>
@@ -2773,8 +3006,8 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <img src="data:image/png;base64,{figs['calibration']}" alt="Калибровка">
 <p class="small">Калибровка: ECE = {primary['model']['calibration']['ece']:.3f}, slope = {primary['model']['calibration']['slope']:.2f}.</p>
 <h3>3.1. Чувствительность к survey-весам</h3>
-<p class="small">Без весов доля ожирения {sw['prevalence_unweighted']*100:.1f}%, с WTMEC2YR — {sw['prevalence_weighted']*100:.1f}%. OR с весами — design-based: Taylor, страты/PSU, t-CI (df = {sw['df_design']}).</p>
-<table><thead><tr><th>Фактор</th><th>OR на 1 SD без весов (95% CI)</th><th>OR на 1 SD с WTMEC2YR (95% CI)</th></tr></thead><tbody>{sw_rows}</tbody></table>
+<p class="small">Без весов доля ожирения {sw['prevalence_unweighted']*100:.1f}%, с WTDRD1 (domain-анализ) — {sw['prevalence_weighted']*100:.1f}%. OR с весами — design-based: Taylor, страты/PSU, t-CI (df = {sw['df_design']}).</p>
+<table><thead><tr><th>Фактор</th><th>OR на 1 SD без весов (95% CI)</th><th>OR на 1 SD с WTDRD1 (95% CI)</th></tr></thead><tbody>{sw_rows}</tbody></table>
 
 <h2>4. Факторы: β, OR, 95% CI</h2>
 <p class="small">β — стандартизованный коэффициент логита; OR — на 1 SD (числовые после log1p) или уровень против референса. p — по bootstrap SE (1000 ресэмплов). {ci_note} ΔAUC — падение ROC AUC при перемешивании закодированного признака (1000 повторов).</p>
@@ -2823,7 +3056,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <p class="small">AI4 baseline V0, n≈100; не primary, пороги совпадают с корневым PASSPORT.md.</p>
 
 <h2>7.1. Мета-анализ: активность и ИМТ</h2>
-<p class="small">Fisher-z, fixed и DerSimonian–Laird random effects. Шкалы разные; сравнение косвенное.</p>
+<p class="small">Fisher-z, fixed и DerSimonian–Laird random effects; CI random — HKSJ (t, df = k−1), потому что исследований всего 3. Шкалы разные; сравнение косвенное и описательное: fixed-effect почти целиком определяется BRFSS.</p>
 <img src="data:image/png;base64,{figs['meta']}" alt="Forest plot">
 <table><thead><tr><th>Массив</th><th>n</th><th>r</th><th>95% CI</th></tr></thead><tbody>{meta_rows}</tbody></table>
 <p class="small">Fixed: r = {meta['fixed']['r']:.3f} ({meta['fixed']['ci_low']:.3f}–{meta['fixed']['ci_high']:.3f}); Random: r = {meta['random']['r']:.3f} ({meta['random']['ci_low']:.3f}–{meta['random']['ci_high']:.3f}). Q = {meta['q']:.2f}, p(Q) = {meta['p_q']:.3f}, I² = {meta['i2']:.0f}%, τ² = {meta['tau2']:.4f}.</p>
@@ -2831,11 +3064,11 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <h2>8. Выводы-гипотезы</h2>
 <ul>
 <li>Питание — точечно самый сильный блок привычек, но 95% CI блоков пересекаются, поэтому ранг не устойчив.</li>
-<li>Стресс-прокси (PHQ-9) имеет OR выше 1, но CI включает 1: направление не определено.</li>
+<li>Стресс-прокси (PHQ-9): {hv['h2_short']}.</li>
 <li>Когорты: самая высокая доля ожирения — «{esc(cl['labels'][worst])}» ({cl['obesity_rate'][worst] * 100:.0f}%), самая низкая — «{esc(cl['labels'][best])}» ({cl['obesity_rate'][best] * 100:.0f}%); это описательное различие, не причинный эффект.</li>
 <li>Все утверждения — ассоциации. Для причинных выводов нужны продольные данные и контроль конфаундеров.</li>
 </ul>
-<p class="small"><b>Проверка гипотез.</b> H1 не подтверждена: CI питания пересекается с CI сна и активности. H2 не подтверждена: CI PHQ-9 включает 1. H3 частично: точечный OR активности ниже 1 во всех трёх массивах, но CI исключает 1 только в BRFSS; в NHANES и AI4FoodDB — неясно.</p>
+<p class="small"><b>Проверка гипотез.</b> {hv['h1_short']}. {hv['h2_short']}. {hv['h3_short']}.</p>
 <p class="small"><b>Как это помогает:</b> работа сужает пространство гипотез — показывает, какие блоки и когорты проверять в первую очередь, и честно фиксирует, где 95% CI не позволяет утверждать направление. Это основа для продольного исследования и профилактики, а не готовая рекомендация.</p>
 
 <h2>9. Ограничения</h2>
@@ -2915,6 +3148,11 @@ def main():
 
     # factors.csv
     primary["factors"].to_csv(OUT / "factors.csv", index=False, encoding="utf-8-sig")
+    # Full-sample ML-A table kept separately (sensitivity only), so ML-B can
+    # compare against it even after out/factors.csv becomes the train-only table.
+    primary["factors"].to_csv(
+        ROOT / "handover" / "factors_mla_full.csv", index=False, encoding="utf-8"
+    )
     # If ML-B has already run, the train-only table is canonical and replaces
     # the full-sample ML-A table in the public artifact.
     mlb_factors_path = ROOT / "handover" / "factors_mlb.csv"
@@ -2959,6 +3197,7 @@ def main():
             "secondary": primary["secondary"],
             "params": {
                 "type": "LogisticRegression",
+                "penalty": None,
                 "max_iter": 2000,
                 "random_state": SEED,
                 "preprocessing": "StandardScaler(num) + OneHotEncoder(drop='first')(cat)",
@@ -2983,6 +3222,13 @@ def main():
             }
             for b in ["питание", "сон", "стресс", "активность", "контроль"]
         ],
+        "blocks_ci_method": (
+            "point = mean ΔAUC over permutations of the full test set; "
+            "95% CI = percentile over bootstrap resamples of test rows, each permuted"
+        ),
+        "blocks_n_columns": {b: len(c) for b, c in primary["blocks_cols"].items()},
+        "blocks_paired_vs_nutrition": primary["block_diff"],
+        "vif_train": primary["vif"],
         "traditional": trad,
         "eda": eda,
         "clusters": clusters["summary"],
@@ -3054,7 +3300,7 @@ def main():
     )
 
     write_feature_map(prep)
-    write_passport()
+    write_passport(primary["n_model"])
     print("Отчёт…")
     build_report(results, runtime_seconds=runtime_seconds)
 

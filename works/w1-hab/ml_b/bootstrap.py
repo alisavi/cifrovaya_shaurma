@@ -43,7 +43,7 @@ def encode_train(
 
 
 def fit_logit(matrix: np.ndarray, target: np.ndarray, seed: int) -> LogisticRegression:
-    return LogisticRegression(max_iter=2000, random_state=seed).fit(matrix, target)
+    return LogisticRegression(penalty=None, max_iter=2000, random_state=seed).fit(matrix, target)
 
 
 def bootstrap_coefficients(
@@ -58,7 +58,7 @@ def bootstrap_coefficients(
     coefs = np.empty((n_boot, matrix.shape[1]), dtype=float)
     for draw in range(n_boot):
         index = rng.integers(0, n_rows, n_rows)
-        model = LogisticRegression(max_iter=2000, random_state=seed).fit(
+        model = LogisticRegression(penalty=None, max_iter=2000, random_state=seed).fit(
             matrix[index], target[index]
         )
         coefs[draw] = model.coef_[0]

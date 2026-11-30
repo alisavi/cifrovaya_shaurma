@@ -124,6 +124,63 @@ class ExtrasTest(unittest.TestCase):
         self.assertGreaterEqual(cal["ece"], 0)
         self.assertEqual(len(cal["curve"]["prob_true"]), len(cal["curve"]["prob_pred"]))
 
+    # --- audit regressions -------------------------------------------------
+
+    def test_activity_minutes_special_codes_are_missing(self):
+        paq = pd.DataFrame(
+            {
+                "F": [1, 2, 1, 1, 7, 9],
+                "D": [3, np.nan, 99, 2, np.nan, np.nan],
+                "M": [30, np.nan, 30, 9999, np.nan, np.nan],
+            }
+        )
+        out = A.activity_minutes(paq, "F", "D", "M")
+        self.assertEqual(out.iloc[0], 90.0)  # yes, 3 days x 30 min
+        self.assertEqual(out.iloc[1], 0.0)  # "no" -> 0 minutes
+        self.assertTrue(out.iloc[2:].isna().all())  # 99 days, 9999 min, 7/9 flag
+
+    def test_weighted_prevalence_domain_keeps_all_psus(self):
+        rng = np.random.default_rng(1)
+        n = 600
+        strata = np.repeat(np.arange(3), n // 3)
+        psu = np.tile(np.repeat([1, 2], n // 6), 3)
+        y = rng.integers(0, 2, n).astype(float)
+        w = rng.uniform(0.5, 2, n)
+        domain = rng.random(n) < 0.5
+        dom = weighted_prevalence(y, w, strata, psu, domain=domain)
+        expected = np.sum(w[domain] * y[domain]) / np.sum(w[domain])
+        self.assertAlmostEqual(dom["estimate"], expected)
+        self.assertEqual(dom["df"], 3)  # 6 PSU - 3 strata, from the full design
+        self.assertEqual(dom["n"], int(domain.sum()))
+
+    def test_meta_random_ci_hksj_not_narrower_than_dl(self):
+        rows = [
+            {"dataset": "A", "r": -0.13, "n": 50000},
+            {"dataset": "B", "r": -0.05, "n": 3900},
+            {"dataset": "C", "r": -0.02, "n": 95},
+        ]
+        out = fisher_meta(rows)
+        hk = out["random"]["ci_high"] - out["random"]["ci_low"]
+        dl = out["random_dl_z"]["ci_high"] - out["random_dl_z"]["ci_low"]
+        self.assertGreaterEqual(hk, dl - 1e-12)
+        self.assertTrue(out["descriptive_only"])
+
+    def test_permutation_bootstrap_ci_wider_than_shuffle_only(self):
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.pipeline import Pipeline
+        from ml_a.pipeline import EncodedPermutation, build_preprocessor
+
+        rng = np.random.default_rng(3)
+        X = pd.DataFrame({"a": rng.normal(size=400), "b": rng.normal(size=400)})
+        y = (X["a"] + rng.normal(size=400) > 0).astype(int).to_numpy()
+        pipe = Pipeline(
+            [("pre", build_preprocessor(["a", "b"], [])), ("lr", LogisticRegression(penalty=None))]
+        ).fit(X, y)
+        perm = EncodedPermutation(pipe, X, y)
+        _, lo0, hi0 = perm.drop([0], 200, np.random.default_rng(0))
+        _, lo1, hi1 = perm.drop([0], 200, np.random.default_rng(0), bootstrap=True)
+        self.assertGreater(hi1 - lo1, hi0 - lo0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,43 +1,43 @@
 {
   "meta": {
     "owner": "ML-B",
-    "created_at": "2026-11-26 08:13 UTC",
+    "created_at": "2026-11-30 03:33 UTC",
     "source": "handover/ (ML-A)",
-    "n_train": 2988,
-    "n_test": 996,
+    "n_train": 3061,
+    "n_test": 1021,
     "n_features": 18,
     "bootstrap_scope": "train only",
     "handover_hashes": {
       "model_dataset": {
         "file": "model_dataset.csv",
-        "expected": "cea4b68e0a62cae195ce2cb7d1ef6c091ceac2f101e048d6477340fb4950e29f",
-        "sha256_bytes": "7e3a3b6a6d7c5c14d8edbc95290b0121b638f4045759b11ad27ddc3a395652f6",
-        "sha256_lf_normalized": "cea4b68e0a62cae195ce2cb7d1ef6c091ceac2f101e048d6477340fb4950e29f",
-        "byte_match": false,
+        "expected": "b8a66fddfbc573d85102283621e19cfa371b15cafbea9cdbf4226e5e5b140878",
+        "sha256_bytes": "b8a66fddfbc573d85102283621e19cfa371b15cafbea9cdbf4226e5e5b140878",
+        "sha256_lf_normalized": "b8a66fddfbc573d85102283621e19cfa371b15cafbea9cdbf4226e5e5b140878",
+        "byte_match": true,
         "content_match": true,
-        "line_endings": "crlf"
+        "line_endings": "lf"
       },
       "test_set": {
         "file": "test_set.csv",
-        "expected": "00d01864f9e3fc9aeb215691083db3a27528345482a8fc56b90538ee15f91731",
-        "sha256_bytes": "050daeeee3cba0e888e45fc0df640736f198f11167612637782f2df162e59dbc",
-        "sha256_lf_normalized": "00d01864f9e3fc9aeb215691083db3a27528345482a8fc56b90538ee15f91731",
-        "byte_match": false,
+        "expected": "6673d1402d59f16afc30d3bde5ec94edb0bae0b627b717282d9c7efe343d0766",
+        "sha256_bytes": "6673d1402d59f16afc30d3bde5ec94edb0bae0b627b717282d9c7efe343d0766",
+        "sha256_lf_normalized": "6673d1402d59f16afc30d3bde5ec94edb0bae0b627b717282d9c7efe343d0766",
+        "byte_match": true,
         "content_match": true,
-        "line_endings": "crlf"
+        "line_endings": "lf"
       },
       "model": {
         "file": "model.joblib",
-        "expected": "5d6b865e62a57f9edb1e066749dbff33b6973d2c5a99f31e4ea6beb1e9e36cc1",
-        "sha256_bytes": "5d6b865e62a57f9edb1e066749dbff33b6973d2c5a99f31e4ea6beb1e9e36cc1",
+        "expected": "27ce7682cafbc5987e5d9ff63e6b6f7d0ec60245ff21155cc6beb8be379aedf6",
+        "sha256_bytes": "27ce7682cafbc5987e5d9ff63e6b6f7d0ec60245ff21155cc6beb8be379aedf6",
         "byte_match": true,
         "content_match": true
       }
     }
   },
   "point_model": {
-    "test_auc": 0.6674423758865248,
-    "contract_test_auc": 0.6674423758865248,
+    "test_auc": 0.6542603490180449,
+    "contract_test_auc": 0.6542603490180449,
     "auc_match": true
   },
   "bootstrap": {
@@ -65,352 +65,352 @@
     "per_seed": [
       {
         "seed": 42,
-        "n_train": 2988,
-        "n_test": 996,
-        "test_events": 432,
-        "test_auc": 0.674407341738902
+        "n_train": 3061,
+        "n_test": 1021,
+        "test_events": 442,
+        "test_auc": 0.6589845184785753
       },
       {
         "seed": 1,
-        "n_train": 2988,
-        "n_test": 996,
-        "test_events": 432,
-        "test_auc": 0.6954294720252168
+        "n_train": 3061,
+        "n_test": 1021,
+        "test_events": 442,
+        "test_auc": 0.6447612125759032
       },
       {
         "seed": 2,
-        "n_train": 2988,
-        "n_test": 996,
-        "test_events": 432,
-        "test_auc": 0.674078999211978
+        "n_train": 3061,
+        "n_test": 1021,
+        "test_events": 442,
+        "test_auc": 0.6764549582288076
       },
       {
         "seed": 3,
-        "n_train": 2988,
-        "n_test": 996,
-        "test_events": 432,
-        "test_auc": 0.6869746519569215
+        "n_train": 3061,
+        "n_test": 1021,
+        "test_events": 442,
+        "test_auc": 0.6786626966450191
       },
       {
         "seed": 4,
-        "n_train": 2988,
-        "n_test": 996,
-        "test_events": 432,
-        "test_auc": 0.6554907079064881
+        "n_train": 3061,
+        "n_test": 1021,
+        "test_events": 442,
+        "test_auc": 0.6707382833563876
       },
       {
         "seed": 5,
-        "n_train": 2988,
-        "n_test": 996,
-        "test_events": 432,
-        "test_auc": 0.6461001116364592
+        "n_train": 3061,
+        "n_test": 1021,
+        "test_events": 442,
+        "test_auc": 0.6727662766980048
       },
       {
         "seed": 6,
-        "n_train": 2988,
-        "n_test": 996,
-        "test_events": 432,
-        "test_auc": 0.6748506041502496
+        "n_train": 3061,
+        "n_test": 1021,
+        "test_events": 442,
+        "test_auc": 0.6666862041747748
       },
       {
         "seed": 7,
-        "n_train": 2988,
-        "n_test": 996,
-        "test_events": 432,
-        "test_auc": 0.6611833464670345
+        "n_train": 3061,
+        "n_test": 1021,
+        "test_events": 442,
+        "test_auc": 0.6645527082893741
       },
       {
         "seed": 8,
-        "n_train": 2988,
-        "n_test": 996,
-        "test_events": 432,
-        "test_auc": 0.6450945626477541
+        "n_train": 3061,
+        "n_test": 1021,
+        "test_events": 442,
+        "test_auc": 0.6671003993466658
       },
       {
         "seed": 9,
-        "n_train": 2988,
-        "n_test": 996,
-        "test_events": 432,
-        "test_auc": 0.6624474651956922
+        "n_train": 3061,
+        "n_test": 1021,
+        "test_events": 442,
+        "test_auc": 0.6637555779585649
       }
     ],
-    "auc_mean": 0.6676057262936697,
-    "auc_sd": 0.016579243513001742,
-    "auc_min": 0.6450945626477541,
-    "auc_max": 0.6954294720252168,
-    "sign_consistency_mean": 0.9583333333333334,
-    "sign_consistency_min": 0.6,
-    "n_features_sign_stable_90": 21
+    "auc_mean": 0.6664462835752076,
+    "auc_sd": 0.009689680007473247,
+    "auc_min": 0.6447612125759032,
+    "auc_max": 0.6786626966450191,
+    "sign_consistency_mean": 0.8958333333333334,
+    "sign_consistency_min": 0.0,
+    "n_features_sign_stable_90": 20
   },
   "subsample_stability": {
     "n_subsamples": 200,
     "fraction": 0.8,
-    "sign_consistency_mean": 0.9608333333333333,
-    "sign_consistency_min": 0.71,
+    "sign_consistency_mean": 0.9627083333333332,
+    "sign_consistency_min": 0.68,
     "or_percentiles": {
-      "low": 0.3123342503028997,
-      "high": 1.5056212761574084
+      "low": 0.2584298806437985,
+      "high": 1.7970485626450674
     },
     "per_feature": {
       "num__log_kcal": {
-        "or_mean": 0.7799092266510425,
-        "or_low": 0.6473223149129501,
-        "or_high": 0.9443154136117508,
-        "sign_consistency": 0.995
+        "or_mean": 0.6343574684778527,
+        "or_low": 0.5084515741710897,
+        "or_high": 0.753210950134561,
+        "sign_consistency": 1.0
       },
       "num__log_prot": {
-        "or_mean": 1.3774992659514225,
-        "or_low": 1.2689402107645162,
-        "or_high": 1.5056212761574084,
+        "or_mean": 1.3349613421025806,
+        "or_low": 1.2344970481425233,
+        "or_high": 1.4365153167469735,
         "sign_consistency": 1.0
       },
       "num__log_fat": {
-        "or_mean": 1.2476449192071586,
-        "or_low": 1.1285864573817588,
-        "or_high": 1.3706766957754013,
+        "or_mean": 1.4545060522361826,
+        "or_low": 1.302452129040719,
+        "or_high": 1.6145945323242663,
         "sign_consistency": 1.0
       },
       "num__log_carb": {
-        "or_mean": 1.1926881064639023,
-        "or_low": 1.0668036009570465,
-        "or_high": 1.340026017499151,
+        "or_mean": 1.1961637002893186,
+        "or_low": 1.0829783364101822,
+        "or_high": 1.3366789273809683,
         "sign_consistency": 1.0
       },
       "num__log_fiber": {
-        "or_mean": 0.8893993369238751,
-        "or_low": 0.8383487801556722,
-        "or_high": 0.9415317066147422,
-        "sign_consistency": 1.0
+        "or_mean": 0.9392740462863718,
+        "or_low": 0.8833263767850567,
+        "or_high": 1.010281364336055,
+        "sign_consistency": 0.96
       },
       "num__log_pota": {
-        "or_mean": 0.6631963595002449,
-        "or_low": 0.6163422800432184,
-        "or_high": 0.7095171873894074,
+        "or_mean": 0.6838227230476547,
+        "or_low": 0.6342515926244839,
+        "or_high": 0.7351410691090047,
         "sign_consistency": 1.0
       },
       "num__log_water": {
-        "or_mean": 1.2572709367005686,
-        "or_low": 1.2042414482314265,
-        "or_high": 1.316279533470026,
+        "or_mean": 1.2885448702787718,
+        "or_low": 1.235346825629165,
+        "or_high": 1.351803387832904,
         "sign_consistency": 1.0
       },
       "num__SLD012": {
-        "or_mean": 0.9865822061036801,
-        "or_low": 0.9492146029207845,
-        "or_high": 1.0244990045340683,
-        "sign_consistency": 0.775
+        "or_mean": 0.9463914089264378,
+        "or_low": 0.9108100996296936,
+        "or_high": 0.9859821506044592,
+        "sign_consistency": 1.0
       },
       "num__SLQ120": {
-        "or_mean": 1.1464305602718683,
-        "or_low": 1.0967822073330302,
-        "or_high": 1.2017844005760063,
+        "or_mean": 1.1843586040902545,
+        "or_low": 1.1308280255608314,
+        "or_high": 1.2382306475164324,
         "sign_consistency": 1.0
       },
       "num__phq_mean": {
-        "or_mean": 1.0917179895580884,
-        "or_low": 1.0462476845990187,
-        "or_high": 1.1429408502365064,
+        "or_mean": 1.093302492486398,
+        "or_low": 1.0478207397296655,
+        "or_high": 1.1364998204877184,
         "sign_consistency": 1.0
       },
       "num__log_mvpa": {
-        "or_mean": 0.9627250485007895,
-        "or_low": 0.9285024818770307,
-        "or_high": 1.0026942897658073,
-        "sign_consistency": 0.96
+        "or_mean": 0.9851023093632931,
+        "or_low": 0.9479057406895177,
+        "or_high": 1.022978069673631,
+        "sign_consistency": 0.735
       },
       "num__sed": {
-        "or_mean": 1.22069922855508,
-        "or_low": 1.174282782997927,
-        "or_high": 1.272221601833824,
+        "or_mean": 1.24644710382194,
+        "or_low": 1.1940679880883842,
+        "or_high": 1.2923392049690556,
         "sign_consistency": 1.0
       },
       "num__RIDAGEYR": {
-        "or_mean": 1.112570066657038,
-        "or_low": 1.068702904471584,
-        "or_high": 1.1634229992859848,
+        "or_mean": 1.1039052309322412,
+        "or_low": 1.0555718356429862,
+        "or_high": 1.1474876949351196,
         "sign_consistency": 1.0
       },
       "cat__RIAGENDR_2.0": {
-        "or_mean": 1.208460494764773,
-        "or_low": 1.1143232745310625,
-        "or_high": 1.3257868839599418,
+        "or_mean": 1.2171468470926012,
+        "or_low": 1.1141563894828712,
+        "or_high": 1.329222288799052,
         "sign_consistency": 1.0
       },
       "cat__RIDRETH1_2.0": {
-        "or_mean": 0.7679506129850705,
-        "or_low": 0.6458231244319543,
-        "or_high": 0.8778119548219379,
+        "or_mean": 0.677108295619696,
+        "or_low": 0.5596804040457706,
+        "or_high": 0.8002453196228712,
         "sign_consistency": 1.0
       },
       "cat__RIDRETH1_3.0": {
-        "or_mean": 0.6950300245387345,
-        "or_low": 0.6118701396039444,
-        "or_high": 0.7915586348293012,
+        "or_mean": 0.5559341367067953,
+        "or_low": 0.4807749105010802,
+        "or_high": 0.6297296627257195,
         "sign_consistency": 1.0
       },
       "cat__RIDRETH1_4.0": {
-        "or_mean": 0.8958474921999867,
-        "or_low": 0.7862760439666349,
-        "or_high": 1.018134380841721,
-        "sign_consistency": 0.955
+        "or_mean": 0.8530191021255851,
+        "or_low": 0.7321947712854681,
+        "or_high": 0.9846314436546663,
+        "sign_consistency": 0.99
       },
       "cat__RIDRETH1_5.0": {
-        "or_mean": 0.3649812788245732,
-        "or_low": 0.3123342503028997,
-        "or_high": 0.4239301992405975,
+        "or_mean": 0.3023332825517103,
+        "or_low": 0.2584298806437985,
+        "or_high": 0.34965064554797887,
         "sign_consistency": 1.0
       },
       "cat__DMDEDUC2_2.0": {
-        "or_mean": 0.9498582242933648,
-        "or_low": 0.8012471868302768,
-        "or_high": 1.1290979192456394,
-        "sign_consistency": 0.755
+        "or_mean": 1.2012791283245092,
+        "or_low": 0.9896419826113494,
+        "or_high": 1.4749571715298957,
+        "sign_consistency": 0.965
       },
       "cat__DMDEDUC2_3.0": {
-        "or_mean": 1.048964482525129,
-        "or_low": 0.8938633046180569,
-        "or_high": 1.2315701256975882,
-        "sign_consistency": 0.71
-      },
-      "cat__DMDEDUC2_4.0": {
-        "or_mean": 1.2237912578099477,
-        "or_low": 1.0588135419189753,
-        "or_high": 1.4179279007091823,
-        "sign_consistency": 0.995
-      },
-      "cat__DMDEDUC2_5.0": {
-        "or_mean": 0.7695233079022995,
-        "or_low": 0.6405505304459032,
-        "or_high": 0.9044224839493854,
+        "or_mean": 1.450202531656166,
+        "or_low": 1.2084814206347385,
+        "or_high": 1.7487643480302228,
         "sign_consistency": 1.0
       },
+      "cat__DMDEDUC2_4.0": {
+        "or_mean": 1.515036781969892,
+        "or_low": 1.2547210466555083,
+        "or_high": 1.7970485626450674,
+        "sign_consistency": 1.0
+      },
+      "cat__DMDEDUC2_5.0": {
+        "or_mean": 1.0781628642567473,
+        "or_low": 0.8990559029514679,
+        "or_high": 1.2921270069509536,
+        "sign_consistency": 0.775
+      },
       "cat__SMQ020_2.0": {
-        "or_mean": 1.0657159887495795,
-        "or_low": 0.9828161743767728,
-        "or_high": 1.1573737080377562,
-        "sign_consistency": 0.915
+        "or_mean": 1.0195239460281236,
+        "or_low": 0.9360408930047605,
+        "or_high": 1.10386292230245,
+        "sign_consistency": 0.68
       },
       "cat__SLQ050_2.0": {
-        "or_mean": 0.7119364930748262,
-        "or_low": 0.6532951557770874,
-        "or_high": 0.7821362159817223,
+        "or_mean": 0.7378789509661785,
+        "or_low": 0.6830028787002227,
+        "or_high": 0.8051226416300681,
         "sign_consistency": 1.0
       }
     }
   },
   "cv": {
     "folds": 5,
-    "auc_mean": 0.6647323228211984,
-    "auc_sd": 0.015673776286217446,
+    "auc_mean": 0.6671046070089871,
+    "auc_sd": 0.025323022164181613,
     "auc_folds": [
-      0.6859944647555267,
-      0.6535574765663262,
-      0.6771107390576417,
-      0.6532407301638072,
-      0.65375820356269
+      0.6708847045567811,
+      0.6442261723673346,
+      0.6827796204665326,
+      0.6390190854222174,
+      0.6986134522320699
     ]
   },
   "block_rank_stability": {
     "per_split": [
       {
         "seed": 42,
-        "test_auc": 0.674407341738902,
-        "importance_питание": 0.04269684134489103,
-        "importance_сон": 0.017594097495841014,
-        "importance_стресс": 0.0004380636546712391,
-        "importance_активность": 0.020785450048156913,
-        "importance_контроль": 0.06217603537343492,
-        "order": "контроль > питание > активность > сон > стресс"
-      },
-      {
-        "seed": 1,
-        "test_auc": 0.6954294720252168,
-        "importance_питание": 0.04825650118203315,
-        "importance_сон": 0.02771676079152446,
-        "importance_стресс": 0.005204092242360617,
-        "importance_активность": 0.023003814245687853,
-        "importance_контроль": 0.06192649505297266,
+        "test_auc": 0.6589845184785753,
+        "importance_питание": 0.040378819257210125,
+        "importance_сон": 0.02077957262352278,
+        "importance_стресс": 0.0031766685683175828,
+        "importance_активность": 0.0033752999007495843,
+        "importance_контроль": 0.0742189555508667,
         "order": "контроль > питание > сон > активность > стресс"
       },
       {
+        "seed": 1,
+        "test_auc": 0.6447612125759032,
+        "importance_питание": 0.03681270302727176,
+        "importance_сон": 0.018623803978878663,
+        "importance_стресс": 0.0007097325445390286,
+        "importance_активность": 0.019305142011633955,
+        "importance_контроль": 0.04600457959190054,
+        "order": "контроль > питание > активность > сон > стресс"
+      },
+      {
         "seed": 2,
-        "test_auc": 0.674078999211978,
-        "importance_питание": 0.04916081122493659,
-        "importance_сон": 0.021651727081691673,
-        "importance_стресс": 0.0026880308204185856,
-        "importance_активность": 0.02159727694597677,
-        "importance_контроль": 0.06304860563873577,
+        "test_auc": 0.6764549582288076,
+        "importance_питание": 0.04719076683416819,
+        "importance_сон": 0.018255847576176706,
+        "importance_стресс": 0.0030009612453989034,
+        "importance_активность": 0.01574684078493889,
+        "importance_контроль": 0.06845369740828439,
         "order": "контроль > питание > сон > активность > стресс"
       },
       {
         "seed": 3,
-        "test_auc": 0.6869746519569215,
-        "importance_питание": 0.053162622581210135,
-        "importance_сон": 0.02605644208037833,
-        "importance_стресс": 0.0008780426407495509,
-        "importance_активность": 0.021388779441379995,
-        "importance_контроль": 0.0620369002276509,
+        "test_auc": 0.6786626966450191,
+        "importance_питание": 0.04238206508855701,
+        "importance_сон": 0.027815941043615518,
+        "importance_стресс": 0.0022094316669141376,
+        "importance_активность": 0.02164847073411536,
+        "importance_контроль": 0.07586323223324136,
         "order": "контроль > питание > сон > активность > стресс"
       },
       {
         "seed": 4,
-        "test_auc": 0.6554907079064881,
-        "importance_питание": 0.03723732597846079,
-        "importance_сон": 0.017222386393485747,
-        "importance_стресс": 0.0006282287015148102,
-        "importance_активность": 0.01879911456965243,
-        "importance_контроль": 0.059471861045442685,
-        "order": "контроль > питание > активность > сон > стресс"
+        "test_auc": 0.6707382833563876,
+        "importance_питание": 0.04073062465320928,
+        "importance_сон": 0.022118412929141393,
+        "importance_стресс": 0.0045277523790172615,
+        "importance_активность": 0.016805903974450174,
+        "importance_контроль": 0.06968351841866016,
+        "order": "контроль > питание > сон > активность > стресс"
       },
       {
         "seed": 5,
-        "test_auc": 0.6461001116364592,
-        "importance_питание": 0.03674467537868842,
-        "importance_сон": 0.009507841914018085,
-        "importance_стресс": -0.0010415298572804062,
-        "importance_активность": 0.016964500700464086,
-        "importance_контроль": 0.05434123544348135,
-        "order": "контроль > питание > активность > сон > стресс"
+        "test_auc": 0.6727662766980048,
+        "importance_питание": 0.049336506224650085,
+        "importance_сон": 0.023824949137353852,
+        "importance_стресс": 0.0012130187534027726,
+        "importance_активность": 0.020040664066875578,
+        "importance_контроль": 0.06637230154450512,
+        "order": "контроль > питание > сон > активность > стресс"
       },
       {
         "seed": 6,
-        "test_auc": 0.6748506041502496,
-        "importance_питание": 0.046684014096839185,
-        "importance_сон": 0.025137493433149482,
-        "importance_стресс": 0.0034603198056212406,
-        "importance_активность": 0.011784076481919281,
-        "importance_контроль": 0.06156271889501797,
+        "test_auc": 0.6666862041747748,
+        "importance_питание": 0.04436043315957979,
+        "importance_сон": 0.021021186473792423,
+        "importance_стресс": -0.0025643630642106213,
+        "importance_активность": 0.014413080231428333,
+        "importance_контроль": 0.06056914063619339,
         "order": "контроль > питание > сон > активность > стресс"
       },
       {
         "seed": 7,
-        "test_auc": 0.6611833464670345,
-        "importance_питание": 0.046359228613956804,
-        "importance_сон": 0.03132045683390252,
-        "importance_стресс": 0.005223382365817416,
-        "importance_активность": 0.021746809605113448,
-        "importance_контроль": 0.048595925269240926,
+        "test_auc": 0.6645527082893741,
+        "importance_питание": 0.035833613370949674,
+        "importance_сон": 0.018088997256933987,
+        "importance_стресс": -0.0001251703019455541,
+        "importance_активность": 0.012222795322460194,
+        "importance_контроль": 0.06667917067185594,
         "order": "контроль > питание > сон > активность > стресс"
       },
       {
         "seed": 8,
-        "test_auc": 0.6450945626477541,
-        "importance_питание": 0.0323807295770948,
-        "importance_сон": 0.017542109929077985,
-        "importance_стресс": 0.0014028434462831306,
-        "importance_активность": 0.011587481393923463,
-        "importance_контроль": 0.0484674612555818,
+        "test_auc": 0.6671003993466658,
+        "importance_питание": 0.0409472304931007,
+        "importance_сон": 0.019839818483524726,
+        "importance_стресс": 0.001512463627672426,
+        "importance_активность": 0.010880959265598112,
+        "importance_контроль": 0.07462611721983865,
         "order": "контроль > питание > сон > активность > стресс"
       },
       {
         "seed": 9,
-        "test_auc": 0.6624474651956922,
-        "importance_питание": 0.03945076503808779,
-        "importance_сон": 0.017982088915156364,
-        "importance_стресс": 0.0013609797741003977,
-        "importance_активность": 0.019483845547675394,
-        "importance_контроль": 0.06738778894142376,
-        "order": "контроль > питание > активность > сон > стресс"
+        "test_auc": 0.6637555779585649,
+        "importance_питание": 0.03715682367008184,
+        "importance_сон": 0.03169296415258015,
+        "importance_стресс": 0.005287110194150738,
+        "importance_активность": 0.02145557040406173,
+        "importance_контроль": 0.06289944435326941,
+        "order": "контроль > питание > сон > активность > стресс"
       }
     ],
     "summary": {
@@ -425,15 +425,15 @@
       "mean_rank": {
         "контроль": 1.0,
         "питание": 2.0,
-        "сон": 3.4,
-        "активность": 3.6,
+        "сон": 3.1,
+        "активность": 3.9,
         "стресс": 5.0
       },
       "rank_sd": {
         "контроль": 0.0,
         "питание": 0.0,
-        "сон": 0.5163977794943223,
-        "активность": 0.5163977794943223,
+        "сон": 0.31622776601683794,
+        "активность": 0.31622776601683794,
         "стресс": 0.0
       },
       "share_first": {
@@ -450,10 +450,10 @@
         "активность",
         "стресс"
       ],
-      "habit_exact_order_match": 0.6,
-      "habit_kendall_tau_mean": 0.8666666666666666,
-      "exact_order_match": 0.6,
-      "kendall_tau_mean": 0.9199999999999999,
+      "habit_exact_order_match": 0.9,
+      "habit_kendall_tau_mean": 0.9666666666666668,
+      "exact_order_match": 0.9,
+      "kendall_tau_mean": 0.9799999999999999,
       "kendall_tau_min": 0.7999999999999999,
       "reference_position": {
         "контроль": 0,
@@ -466,37 +466,37 @@
     "mla_importance_blocks": [
       {
         "block": "контроль",
-        "perm_importance": 0.0613260769634882,
-        "ci_low": 0.038849179964539,
-        "ci_high": 0.0853003102836878,
+        "perm_importance": 0.0612226220898881,
+        "ci_low": 0.0291031300796974,
+        "ci_high": 0.0955622742884053,
         "repeats": 1000
       },
       {
         "block": "питание",
-        "perm_importance": 0.0412905954491725,
-        "ci_low": 0.0227289983911215,
-        "ci_high": 0.0609274445101129,
+        "perm_importance": 0.0378864948928953,
+        "ci_low": 0.0124515642224828,
+        "ci_high": 0.0662835406027923,
         "repeats": 1000
       },
       {
         "block": "сон",
-        "perm_importance": 0.0199867924218544,
-        "ci_low": 0.0064352057065931,
-        "ci_high": 0.0325224298988704,
+        "perm_importance": 0.0186675028720137,
+        "ci_low": 0.0001017935901649,
+        "ci_high": 0.0349738523425203,
         "repeats": 1000
       },
       {
         "block": "активность",
-        "perm_importance": 0.016352077587339,
-        "ci_low": 0.0054709047478328,
-        "ci_high": 0.0278227196611503,
+        "perm_importance": 0.0119622339968271,
+        "ci_low": -0.0040330162453105,
+        "ci_high": 0.0287154529411965,
         "repeats": 1000
       },
       {
         "block": "стресс",
-        "perm_importance": 0.0013257075781454,
-        "ci_low": -0.0029944838455478,
-        "ci_high": 0.0057830353624901,
+        "perm_importance": 0.0035092685938464,
+        "ci_low": -0.0027492637808211,
+        "ci_high": 0.0097595136468346,
         "repeats": 1000
       }
     ]
@@ -505,55 +505,86 @@
     {
       "block": "Питание: клетчатка",
       "ml_factor": "log_fiber",
-      "mlb_or": 0.8907177231697946,
-      "mlb_ci_low": 0.7808990252135304,
-      "mlb_ci_high": 1.003583957789727,
+      "mlb_or": 0.9394387016002216,
+      "mlb_ci_low": 0.8355318296826931,
+      "mlb_ci_high": 1.063987887693248,
       "mlb_direction": "unclear",
-      "mlb_sign_stability": 0.97,
+      "mlb_sign_stability": 0.854,
       "ci_excludes_1": false,
       "handover_direction": "unclear",
       "direction_match": true,
-      "traditional_or": 1.781
+      "traditional_or": 1.74
     },
     {
       "block": "Сон",
       "ml_factor": "SLD012",
-      "mlb_or": 0.9893850932458677,
-      "mlb_ci_low": 0.9148293330921831,
-      "mlb_ci_high": 1.0707344711958846,
+      "mlb_or": 0.9467252586049321,
+      "mlb_ci_low": 0.8742937042060239,
+      "mlb_ci_high": 1.018755144904241,
       "mlb_direction": "unclear",
-      "mlb_sign_stability": 0.6,
+      "mlb_sign_stability": 0.924,
       "ci_excludes_1": false,
       "handover_direction": "unclear",
       "direction_match": true,
-      "traditional_or": 1.215
+      "traditional_or": 1.213
     },
     {
       "block": "Стресс",
       "ml_factor": "phq_mean",
-      "mlb_or": 1.0903445356024912,
-      "mlb_ci_low": 0.9982413312665801,
-      "mlb_ci_high": 1.1922298649200864,
-      "mlb_direction": "unclear",
-      "mlb_sign_stability": 0.969,
-      "ci_excludes_1": false,
+      "mlb_or": 1.0921979655505432,
+      "mlb_ci_low": 1.0035755090193215,
+      "mlb_ci_high": 1.1988635379015549,
+      "mlb_direction": "positive",
+      "mlb_sign_stability": 0.978,
+      "ci_excludes_1": true,
       "handover_direction": "positive",
-      "direction_match": false,
-      "traditional_or": 1.656
+      "direction_match": true,
+      "traditional_or": 1.7
     },
     {
       "block": "Активность",
       "ml_factor": "sed",
-      "mlb_or": 1.2187774140098406,
-      "mlb_ci_low": 1.122331689874852,
-      "mlb_ci_high": 1.3299654218692423,
+      "mlb_or": 1.2445856341248278,
+      "mlb_ci_low": 1.1482625703985214,
+      "mlb_ci_high": 1.3560957124421196,
       "mlb_direction": "positive",
       "mlb_sign_stability": 1.0,
       "ci_excludes_1": true,
       "handover_direction": "positive",
       "direction_match": true,
-      "traditional_or": 1.173
+      "traditional_or": 1.184
     }
   ],
-  "mla_comparison": []
+  "mla_comparison": [
+    {
+      "feature": "DMDEDUC2",
+      "level": "3.0",
+      "block": "контроль",
+      "n_mla": 4082,
+      "n_mlb": 3061,
+      "or_mla": 1.1427503020386525,
+      "ci_mla_low": 0.8434204883204517,
+      "ci_mla_high": 1.5991722601208296,
+      "direction_mla": "unclear",
+      "or_mlb": 1.4431583356965967,
+      "ci_mlb_low": 1.005792970577629,
+      "ci_mlb_high": 2.085338672675592,
+      "direction_mlb": "positive"
+    },
+    {
+      "feature": "DMDEDUC2",
+      "level": "4.0",
+      "block": "контроль",
+      "n_mla": 4082,
+      "n_mlb": 3061,
+      "or_mla": 1.2043077802819626,
+      "ci_mla_low": 0.8982251287640697,
+      "ci_mla_high": 1.6633459054180668,
+      "direction_mla": "unclear",
+      "or_mlb": 1.5125187781362623,
+      "ci_mlb_low": 1.0752471872785019,
+      "ci_mlb_high": 2.1616146445920457,
+      "direction_mlb": "positive"
+    }
+  ]
 }

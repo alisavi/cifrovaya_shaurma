@@ -182,7 +182,7 @@ def _card(
 - Target: **{TARGET}** — {contract['target_definition']}.
 - Метрика: **{METRIC}**; baseline AUC = {b['roc_auc']:.3f}.
 - Признаки: {len(FEATURES)}; блоки: {", ".join(BLOCKS)}.
-- Модель: L2-логистическая регрессия, `max_iter=2000`, `random_state={contract['seed']}`.
+- Модель: логистическая регрессия без штрафа (`penalty=None`, OR не сжаты), `max_iter=2000`, `random_state={contract['seed']}`.
 
 ## Метрики (test)
 

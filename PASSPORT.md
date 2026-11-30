@@ -87,8 +87,8 @@
 | Источник | Ссылка | Лицензия | Файл | sha256 |
 |---|---|---|---|---|
 | AI4FoodDB | https://github.com/AI4Food/AI4FoodDB | **CC BY-NC-ND 4.0** (только исследовательское использование) | `data/raw/AI4FoodDB.zip` | `6efe8f58a5cb5ee91103b4e4c7f40ee84f5b6c0055e5cbd6e203806e496f3067` |
-| AI4FoodDB (cleaned) | — | CC BY-NC-ND 4.0 | `data/processed/ai4_clean.csv` | `71964ac13c9ded8edec0b8c9741c3a263c485754f35724a74898e49bd8c46fe0` |
-| AI4FoodDB (cleaned) | — | CC BY-NC-ND 4.0 | `data/processed/ai4_clean.parquet` | `8082f3aa575d00bf0e2e8af58221cd90373dcddf4c9a2189268325759fe927f8` |
+| AI4FoodDB (cleaned) | — | CC BY-NC-ND 4.0 — локально, не в git (ND) | `data/processed/ai4_clean.csv` | `71964ac13c9ded8edec0b8c9741c3a263c485754f35724a74898e49bd8c46fe0` |
+| AI4FoodDB (cleaned) | — | CC BY-NC-ND 4.0 — локально, не в git (ND) | `data/processed/ai4_clean.parquet` | `8082f3aa575d00bf0e2e8af58221cd90373dcddf4c9a2189268325759fe927f8` |
 | BRFSS 2024 | https://www.cdc.gov/brfss/annual_data/annual_2024.html | **Public domain** (U.S. Government work) | `data/raw/extracted/LLCP2024.XPT` | `7d53cf088f858e02bcc029a51cf0408cc68f40a0ebeb02a3c0f73058aab36b1c` |
 | NHANES 2021–2023 (cycle L) | https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2021 | **Public domain** | `data/raw/DEMO_L.xpt` | `ca4374a158b493b8b0163e1388da21d57a18d1b9cecff2aa4e2fa2bec494fe23` |
 | NHANES 2021–2023 (cycle L) | — | **Public domain** | `data/raw/BMX_L.xpt` | `44440c416d9ad709e8b1708a5975378ab4d5b18edc39eb5015c2ae7186500170` |

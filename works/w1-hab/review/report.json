@@ -1,6 +1,6 @@
 {
   "rubric": "practice-v1",
-  "checked_at": "2026-11-30T01:40:10+00:00",
+  "checked_at": "2026-11-30T03:39:56+00:00",
   "artifacts": {
     "works/w1-hab/spec.md": "ok",
     "works/w1-hab/data/PASSPORT.md": "ok",
@@ -113,11 +113,11 @@
       "weight": 0.15,
       "evidence": [
         "приведены типы: sample/типы описаны в spec и metrics.json",
-        "учтены пропуски: missing_pct: 4 переменных",
+        "учтены пропуски: missing_pct: 6 переменных",
         "дубликаты: duplicates = 0",
         "выбросы с правилами: правил: 6",
         "средним не заполняли: none (complete-case); no mean/median filling",
-        "n до/после: 9254 → 3984; шагов: 11"
+        "n до/после: 9254 → 4082; шагов: 12"
       ],
       "gap": [],
       "checks": [
@@ -129,7 +129,7 @@
         {
           "check": "учтены пропуски",
           "status": "ok",
-          "evidence": "missing_pct: 4 переменных"
+          "evidence": "missing_pct: 6 переменных"
         },
         {
           "check": "дубликаты",
@@ -149,7 +149,7 @@
         {
           "check": "n до/после",
           "status": "ok",
-          "evidence": "9254 → 3984; шагов: 11"
+          "evidence": "9254 → 4082; шагов: 12"
         }
       ],
       "blockers": []
@@ -161,7 +161,7 @@
       "weight": 0.2,
       "evidence": [
         "константный baseline: baseline AUC=0.5",
-        "логистическая регрессия, train/test: test AUC=0.6674423758865248, CV=0.6610274655329826",
+        "логистическая регрессия, train/test: test AUC=0.6542603490180449, CV=0.674926337238646",
         "permutation importance: out/factors.csv: perm_importance + 95% CI",
         "метрики и random_state: seed=42"
       ],
@@ -175,7 +175,7 @@
         {
           "check": "логистическая регрессия, train/test",
           "status": "ok",
-          "evidence": "test AUC=0.6674423758865248, CV=0.6610274655329826"
+          "evidence": "test AUC=0.6542603490180449, CV=0.674926337238646"
         },
         {
           "check": "permutation importance",
@@ -199,7 +199,7 @@
         "направление по каждому фактору: строк: 24",
         "мера силы: strength + |coef|",
         "95% CI: ci_low/ci_high в factors.csv",
-        "неинформативные не выданы за значимые: direction=unclear: 13 из 24 (оставлены как unclear)"
+        "неинформативные не выданы за значимые: direction=unclear: 8 из 24 (оставлены как unclear)"
       ],
       "gap": [],
       "checks": [
@@ -221,7 +221,7 @@
         {
           "check": "неинформативные не выданы за значимые",
           "status": "ok",
-          "evidence": "direction=unclear: 13 из 24 (оставлены как unclear)"
+          "evidence": "direction=unclear: 8 из 24 (оставлены как unclear)"
         }
       ],
       "blockers": []
@@ -232,7 +232,7 @@
       "status": "ok",
       "weight": 0.08,
       "evidence": [
-        "report.html существует: 1915270 байт",
+        "report.html существует: 1925831 байт",
         "секция «Традиционный способ»: найдена в HTML",
         "согласован с metrics.json / factors.csv: AUC и n модели присутствуют в отчёте"
       ],
@@ -241,7 +241,7 @@
         {
           "check": "report.html существует",
           "status": "ok",
-          "evidence": "1915270 байт"
+          "evidence": "1925831 байт"
         },
         {
           "check": "секция «Традиционный способ»",

@@ -32,7 +32,7 @@ for i, (r, n) in enumerate(zip(rates, sizes)):
 ax.set_yticks(y, labels, fontsize=9)
 ax.set_xlim(0, 68)
 ax.set_xlabel("Доля с ожирением, %", fontsize=9)
-ax.set_title(f"Когорты привычек: ожирение 39–56% (n={c['n']})", fontsize=11)
+ax.set_title(f"Когорты привычек: ожирение {min(rates):.0f}–{max(rates):.0f}% (n={c['n']})", fontsize=11)
 ax.grid(axis="x", alpha=0.2)
 ax.invert_yaxis()
 fig.tight_layout()
@@ -137,23 +137,29 @@ for i, b in enumerate(order):
     ax.scatter(b["importance"], i, s=95, color=color, edgecolor="white",
                linewidth=1.1, zorder=3)
     ax.text(
-        0.064, i,
+        1.02, i,
         f"{b['importance']:.3f}  ({b['ci_low']:.3f}–{b['ci_high']:.3f})",
         va="center", fontsize=8, color="#222",
+        transform=ax.get_yaxis_transform(), clip_on=False,
     )
 
 ax.axvline(0, color="#333", lw=1)
 ax.set_yticks(y, labels_b, fontsize=10)
 ax.invert_yaxis()
-ax.set_xlim(-0.006, 0.088)
+lo_x = min(0.0, min(b["ci_low"] for b in order)) - 0.004
+hi_x = max(b["ci_high"] for b in order) + 0.004
+ax.set_xlim(lo_x, hi_x)
 ax.set_ylim(3.55, -0.75)
 ax.set_xlabel("Δ ROC AUC (95% CI): 0 = блок не даёт вклада", fontsize=9)
 ax.set_title("Вклад четырёх блоков привычек", fontsize=12)
-ax.text(0.064, -0.62, "ΔAUC (95% CI)", fontsize=7.5, color="#666")
+ax.text(1.02, -0.62, "ΔAUC (95% CI)", fontsize=7.5, color="#666",
+        transform=ax.get_yaxis_transform(), clip_on=False)
 ax.grid(axis="x", alpha=0.18)
 for side in ["top", "right"]:
     ax.spines[side].set_visible(False)
-fig.text(0.01, 0.01, "Контроль (0.061) не показан: это ориентир, не привычка.  test n = 996",
+control = next(b for b in M["blocks"] if b["block"] == "контроль")
+fig.text(0.01, 0.01, f"Контроль ({control['importance']:.3f}) не показан: это ориентир, не привычка.  "
+         f"test n = {M['split']['n_test']}; CI — bootstrap test + permutation",
          fontsize=7, color="#555")
 fig.tight_layout(rect=(0, 0.04, 1, 1))
 fig.savefig(OUT / "blocks_importance_slide.png", dpi=220, bbox_inches="tight")

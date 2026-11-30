@@ -27,7 +27,7 @@ python -m unittest discover -s ml_b/tests -v
 
 ## Метод
 
-- **Данные:** `model_dataset.csv`, колонка `split`; test (996 строк) не участвует
+- **Данные:** `model_dataset.csv`, колонка `split`; test (1 021 строка) не участвует
   в обучении. SEQN train/test проверяются на пересечение.
 - **Bootstrap:** preprocessing (`StandardScaler` + `OneHotEncoder`) обучается на
   train, затем 1000 раз ресэмплируются строки train и переобучается
@@ -44,10 +44,10 @@ python -m unittest discover -s ml_b/tests -v
 ## Канонический CI
 
 `out/factors.csv` — **каноническая** таблица: β и bootstrap-CI посчитаны только
-на train (n = 2988), test в ресэмплирование не входит; это же отражено в
-`ci_scope = train (n=2988; test excluded)`.
+на train (n = 3061), test в ресэмплирование не входит; это же отражено в
+`ci_scope = train (n=3061; test excluded)`.
 
-Ранее ML-A писал в `out/factors.csv` β/CI на полной выборке (n = 3984, включая
+Ранее ML-A писал в `out/factors.csv` β/CI на полной выборке (n = 4082, включая
 test). Эти числа больше не используются для OR/CI. Историческое сравнение
 сохранено в `stability.json → mla_comparison`; у части факторов (`phq_mean`,
 `log_kcal`, отдельные уровни `RIDRETH1`) train-CI включает 1, поэтому их

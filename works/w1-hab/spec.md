@@ -66,10 +66,10 @@ NHANES — известное ограничение, а не скрытая п�
 | Параметр | Значение |
 |---|---|
 | Seed | 42 |
-| Split | 75/25, stratify, 2 988 train / 996 test |
+| Split | 75/25, stratify, 3 061 train / 1 021 test |
 | Метрика | ROC AUC |
 | Target | `obesity` (ИМТ ≥ 30) |
-| Модель | L2-логистическая регрессия, `max_iter=2000` |
+| Модель | логистическая регрессия без штрафа (`penalty=None`, OR не сжаты), `max_iter=2000` |
 | Preprocessing | `StandardScaler` + `OneHotEncoder(drop="first")` внутри Pipeline |
 | Важность | permutation importance на test, 1 000 повторов; отдельно признаки и блоки |
 | Выход | `out/metrics.json`, `out/factors.csv`, `handover/` |
@@ -92,8 +92,8 @@ ML-B принимает: β, OR, 95% bootstrap CI, направление, си�
 | Артефакт | Формат | Содержание |
 |---|---|---|
 | `handover/model.joblib` | joblib / sklearn Pipeline | обученная модель (только train) |
-| `handover/test_set.csv` | CSV, UTF-8 | 996 строк: `SEQN`, признаки, target |
-| `handover/model_dataset.csv` | CSV, UTF-8 | 3 984 строки + колонка `split` |
+| `handover/test_set.csv` | CSV, UTF-8 | 1 021 строка: `SEQN`, признаки, target |
+| `handover/model_dataset.csv` | CSV, UTF-8 | 4 082 строки + колонка `split` |
 | `handover/contract.json` | JSON | seed, метрика, target, признаки, блоки, split, sha256, версии |
 | `handover/CARD.md` | Markdown | человекочитаемая карточка |
 | `handover/importance.py` | Python CLI | permutation importance на test |
@@ -130,7 +130,7 @@ ML-B принимает: β, OR, 95% bootstrap CI, направление, си�
 10. Гармонизация массивов: таблица сопоставимости NHANES/BRFSS/AI4FoodDB.
 11. Мета-анализ: Fisher-z, fixed/random effects, Q, I², τ² для связи
     «активность–ИМТ».
-11.1. Survey-веса: чувствительность к `WTMEC2YR` (NHANES) и `_LLCPWT`
+11.1. Survey-веса: чувствительность к `WTDRD1` (NHANES, domain-анализ) и `_LLCPWT`
     (BRFSS); SE design-based (Taylor, страты/PSU, t-CI); в BRFSS _PSU уникален, кластер-робастность ограничена.
 12. КТ-2: заморозка `data/processed/nhanes_freeze.json` (n, события, sha256).
 13. Проверка checker по `shared/rubric/practice-v1.json`.

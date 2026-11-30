@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Iterable
 
 import numpy as np
-from scipy.stats import chi2
+from scipy.stats import chi2, t
 
 
 def fisher_meta(items: Iterable[dict]) -> dict:
@@ -40,6 +40,18 @@ def fisher_meta(items: Iterable[dict]) -> dict:
 
     i2 = float(max(0.0, (q - df) / q) * 100.0) if q > 0 else 0.0
 
+    # Hartung-Knapp-Sidik-Jonkman CI for the random-effects mean: with k = 3
+    # studies the DL z-interval is too narrow. Use a t(k-1) quantile and the
+    # HK variance, floored at the DL variance (modified HKSJ, conservative).
+    if df > 0:
+        q_hk = float(np.sum(wr * (z - random_z) ** 2) / df)
+        hk_se = max(float(np.sqrt(q_hk / np.sum(wr))), random_se)
+        crit_hk = float(t.ppf(0.975, df))
+    else:
+        hk_se, crit_hk = random_se, 1.96
+    weight_share = (wr / wr.sum()).tolist()
+    fixed_share = (w / w.sum()).tolist()
+
     def back(zv, sev):
         lo, hi = zv - 1.96 * sev, zv + 1.96 * sev
         return [float(np.tanh(lo)), float(np.tanh(hi))]
@@ -67,9 +79,19 @@ def fisher_meta(items: Iterable[dict]) -> dict:
         },
         "random": {
             "r": float(np.tanh(random_z)),
+            "ci_low": float(np.tanh(random_z - crit_hk * hk_se)),
+            "ci_high": float(np.tanh(random_z + crit_hk * hk_se)),
+            "ci_method": f"HKSJ (modified), t(df={df})",
+        },
+        "random_dl_z": {
+            "r": float(np.tanh(random_z)),
             "ci_low": back(random_z, random_se)[0],
             "ci_high": back(random_z, random_se)[1],
+            "ci_method": "DerSimonian-Laird, normal z (too narrow for small k)",
         },
+        "weight_share_fixed": dict(zip([x["dataset"] for x in rows], fixed_share)),
+        "weight_share_random": dict(zip([x["dataset"] for x in rows], weight_share)),
+        "descriptive_only": True,
         "q": q,
         "df": int(df),
         "p_q": p_q,
@@ -78,6 +100,9 @@ def fisher_meta(items: Iterable[dict]) -> dict:
         "note": (
             "Fisher-z мета-анализ корреляций «активность–ИМТ». Шкалы разные: "
             "NHANES — log MVPA, BRFSS — бинарная активность, AI4FoodDB — log IPAQ MET. "
-            "Сравнение косвенное; high I² означает, что общий эффект неоднороден."
+            "Сравнение косвенное; high I² означает, что общий эффект неоднороден. "
+            "Всего 3 исследования: random-effects CI — HKSJ (t, df = k−1); fixed-"
+            "effect почти целиком определяется BRFSS (n = 50 000). Результат — "
+            "описательный, не единая популяционная оценка."
         ),
     }

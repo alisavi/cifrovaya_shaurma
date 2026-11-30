@@ -9,7 +9,7 @@
 
 | Роль | Массив | n | Почему |
 |---|---|---:|---|
-| **Primary** | **NHANES 2017–2018 (cycle J)** | **3 984** | все четыре блока измерены на человеке; измеренные ИМТ, АД, пульс; 24-ч дневник питания |
+| **Primary** | **NHANES 2017–2018 (cycle J)** | **4 082** | все четыре блока измерены на человеке; измеренные ИМТ, АД, пульс; 24-ч дневник питания |
 | Replication | BRFSS 2024 | 457 670 | большой независимый срез; самоотчёт; нет сна и макронутриентов |
 | External secondary | AI4FoodDB (DS1/DS2/DS6–DS9) | 100 | малая интервенционная выборка; DASS-21, Oviedo, IPAQ; только проверка направлений |
 
@@ -74,13 +74,13 @@
 | Параметр | Значение |
 |---|---|
 | Seed | 42 |
-| Split | 75/25, stratify, 2 988 train / 996 test |
+| Split | 75/25, stratify, 3 061 train / 1 021 test |
 | Метрика | ROC AUC (дополнительно PR AUC, Brier, log loss) |
-| Модель | L2-логистическая регрессия, `max_iter=2000` |
+| Модель | логистическая регрессия без штрафа (`penalty=None`, OR не сжаты), `max_iter=2000` |
 | Preprocessing | `StandardScaler` (числа) + `OneHotEncoder(drop="first")` (категории) внутри Pipeline; fit только на train |
 | Пропуски | **complete-case**, без заполнения средним/медианой |
 | Важность | permutation importance на test, 1 000 повторов; отдельно признаки и **joint block permutation** (перемешивается весь блок) |
-| CI | bootstrap 1 000 ресэмплов; канонические OR/CI — **train-only** (n=2 988), test исключён |
+| CI | bootstrap 1 000 ресэмплов; канонические OR/CI — **train-only** (n=3 061), test исключён |
 | Устойчивость | ML-B: 20 seed’ов, 200 подвыборок 80 %, 5-fold CV, сравнение ранжирования |
 | Выход | `out/metrics.json`, `out/factors.csv`, `handover/`, `report/report.html`, `report/report_engineer.html` |
 
@@ -93,11 +93,11 @@ permutation**; цифры из старой версии spec (среднее п
 
 | Артефакт | Что фиксирует |
 |---|---|
-| `works/w1-hab/handover/model_dataset.csv` | 3 984 строки, 18 признаков + `obesity` + `split` |
-| `works/w1-hab/handover/test_set.csv` | 996 строк, 432 события |
+| `works/w1-hab/handover/model_dataset.csv` | 4 082 строки, 18 признаков + `obesity` + `split` |
+| `works/w1-hab/handover/test_set.csv` | 1 021 строка, 442 события |
 | `works/w1-hab/handover/contract.json` | seed, split, признаки, блоки, sha256, версии |
 | `works/w1-hab/data/processed/nhanes_freeze.json` | дата, n, события, sha256 датасета, seed |
-| `data/processed/ai4_clean.csv` | AI4FoodDB cleaned, 100 × 105 |
+| `data/processed/ai4_clean.csv` | AI4FoodDB cleaned, 100 × 105 (локально; не в git — лицензия ND запрещает распространять производные данные) |
 | `data/processed/manifest.json` | AI4 shape, target rates, полный sha256, дата |
 
 Заморозка выполнена 2026-11-29. После заморозки датасет не редактируется:

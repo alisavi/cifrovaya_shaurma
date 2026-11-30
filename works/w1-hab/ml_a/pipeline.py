@@ -50,13 +50,13 @@ def build_pipeline(
     cat: Sequence[str] | None = None,
     seed: int = SEED,
 ) -> Pipeline:
-    """Preprocessing + L2 logistic regression; the fitted object is the handover model."""
+    """Preprocessing + unpenalised logistic regression (penalty=None, so exp(coef) is an OR); the fitted object is the handover model."""
     return Pipeline(
         [
             ("pre", build_preprocessor(num, cat)),
             (
                 "lr",
-                LogisticRegression(max_iter=2000, random_state=seed),
+                LogisticRegression(penalty=None, max_iter=2000, random_state=seed),
             ),
         ]
     )
@@ -117,20 +117,45 @@ class EncodedPermutation:
         self.names: list[str] = list(self.pre.get_feature_names_out())
         self.base_auc = float(roc_auc_score(self.y, self.model.predict_proba(self.X)[:, 1]))
 
-    def drop(self, columns: Sequence[int], repeats: int, rng: np.random.Generator):
-        """Mean drop in ROC AUC and percentile 95% CI for the given encoded columns."""
-        values = []
-        for _ in range(repeats):
-            permuted = self.X.copy()
-            order = rng.permutation(len(self.X))
-            for column in columns:
-                permuted[:, column] = self.X[order, column]
-            values.append(
-                self.base_auc
-                - float(roc_auc_score(self.y, self.model.predict_proba(permuted)[:, 1]))
-            )
+    def _permuted_drop(self, rows: np.ndarray, columns: Sequence[int], rng) -> float:
+        X = self.X[rows]
+        y = self.y[rows]
+        base = float(roc_auc_score(y, self.model.predict_proba(X)[:, 1]))
+        permuted = X.copy()
+        order = rng.permutation(len(X))
+        for column in columns:
+            permuted[:, column] = X[order, column]
+        return base - float(roc_auc_score(y, self.model.predict_proba(permuted)[:, 1]))
+
+    def drop(
+        self,
+        columns: Sequence[int],
+        repeats: int,
+        rng: np.random.Generator,
+        bootstrap: bool = False,
+    ):
+        """Mean drop in ROC AUC and a percentile 95% interval.
+
+        The point estimate is always the mean over `repeats` shuffles of the
+        full test set. With ``bootstrap=False`` the interval only reflects
+        shuffle-to-shuffle noise on that fixed test set (too narrow for
+        inference). With ``bootstrap=True`` each repeat first resamples test
+        rows with replacement and then shuffles, so the interval also covers
+        sampling uncertainty of the test set; use this for reported CIs.
+        """
+        all_rows = np.arange(len(self.X))
+        values = [self._permuted_drop(all_rows, columns, rng) for _ in range(repeats)]
+        if not bootstrap:
+            spread = values
+        else:
+            spread = []
+            while len(spread) < repeats:
+                rows = rng.integers(0, len(self.X), len(self.X))
+                if len(np.unique(self.y[rows])) < 2:
+                    continue
+                spread.append(self._permuted_drop(rows, columns, rng))
         return (
             float(np.mean(values)),
-            float(np.percentile(values, 2.5)),
-            float(np.percentile(values, 97.5)),
+            float(np.percentile(spread, 2.5)),
+            float(np.percentile(spread, 97.5)),
         )

@@ -22,7 +22,7 @@ permutation importance по блокам и передачу модели ML-B.
 - **Target:** `obesity` = ИМТ ≥ 30 (измеренный).
 - **Метрика:** ROC AUC.
 - **Признаки:** 18, четыре блока привычек + контроль.
-- **Модель:** L2-логистическая регрессия, `max_iter=2000`.
+- **Модель:** логистическая регрессия без штрафа (`penalty=None`, OR не сжаты), `max_iter=2000`.
 - **Один fit на train:** evaluated-модель не видит test; preprocessing
   (`StandardScaler`, `OneHotEncoder`) обучается внутри Pipeline на train.
 
