@@ -102,23 +102,49 @@ plt.close(fig)
 print("saved", OUT / "cluster_obesity_slide.png")
 print("saved", OUT / "meta_summary_slide.png")
 
-# ---- compact AUC bars for slide 5 --------------------------------------------
+# ---- compact AUC dot plot for slide 5 ---------------------------------------
 auc = M["model"]["logistic"]["roc_auc"]
 lo, hi = M["model"]["logistic"]["auc_ci"]
-fig, ax = plt.subplots(figsize=(6.2, 1.25))
-names = ["Baseline", "Логит"]
-vals = [0.500, auc]
-colors2 = ["#9aa0a6", "#2f6f4e"]
-ax.barh(names, vals, color=colors2, height=0.55)
-ax.errorbar([auc], [1], xerr=[[auc - lo], [hi - auc]], fmt="none",
-            ecolor="#1f1f1f", capsize=3, lw=1)
-ax.text(0.505, 0, "0.500", va="center", fontsize=7)
-ax.text(auc + 0.005, 1, f"{auc:.3f} ({lo:.3f}–{hi:.3f})", va="center", fontsize=7)
+fig, ax = plt.subplots(figsize=(6.2, 1.45))
+ax.scatter([0.500], [0], s=45, color="#7f8c8d", zorder=3)
+ax.errorbar([auc], [1], xerr=[[auc - lo], [hi - auc]], fmt="o",
+            color="#2f6f4e", ecolor="#1f1f1f", capsize=4, ms=6, zorder=3)
+ax.axvline(0.500, color="#b03a2e", ls=":", lw=1)
+ax.text(0.505, 0, "0.500", va="center", fontsize=7, color="#333")
+ax.text(auc + 0.004, 1.18, f"{auc:.3f} ({lo:.3f}–{hi:.3f})", fontsize=7)
+ax.set_yticks([0, 1], ["Baseline", "Логит"], fontsize=7)
+ax.set_ylim(-0.6, 1.5)
 ax.set_xlim(0.45, 0.72)
 ax.set_xlabel("ROC AUC, test", fontsize=7)
-ax.tick_params(labelsize=7)
+ax.tick_params(axis="x", labelsize=7)
 ax.grid(axis="x", alpha=0.2)
 fig.tight_layout(pad=0.2)
 fig.savefig(OUT / "model_auc_slide.png", dpi=220, bbox_inches="tight")
 plt.close(fig)
 print("saved", OUT / "model_auc_slide.png")
+
+# ---- habit-only block chart for slide 7 -------------------------------------
+blocks = [b for b in M["blocks"] if b["block"] != "контроль"]
+order = sorted(blocks, key=lambda b: b["importance"], reverse=True)
+labels_b = [b["block"].capitalize() for b in order]
+vals_b = [b["importance"] for b in order]
+lo_b = [b["importance"] - b["ci_low"] for b in order]
+hi_b = [b["ci_high"] - b["importance"] for b in order]
+colors_b = ["#2f6f4e", "#3b7ea1", "#b07a2a", "#7a4f9a"]
+fig, ax = plt.subplots(figsize=(6.8, 3.5))
+y = np.arange(len(labels_b))
+ax.barh(y, vals_b, color=colors_b[: len(labels_b)], height=0.58, zorder=2)
+ax.errorbar(vals_b, y, xerr=[lo_b, hi_b], fmt="o", color="#1f1f1f",
+            ecolor="#1f1f1f", capsize=4, ms=4, lw=1, zorder=3)
+ax.set_yticks(y, labels_b, fontsize=9)
+ax.invert_yaxis()
+ax.axvline(0, color="#333", lw=0.8)
+ax.set_xlabel("Падение ROC AUC при перемешивании блока", fontsize=9)
+ax.set_title("Δ ROC AUC четырёх привычек (95% CI)", fontsize=11)
+ax.grid(axis="x", alpha=0.2)
+fig.text(0.01, 0.01, "Контроль (0.061) не показан: это ориентир, не привычка",
+         fontsize=7, color="#555")
+fig.tight_layout(rect=(0, 0.04, 1, 1))
+fig.savefig(OUT / "blocks_importance_slide.png", dpi=220, bbox_inches="tight")
+plt.close(fig)
+print("saved", OUT / "blocks_importance_slide.png")

@@ -23,6 +23,7 @@
 | `cluster_obesity_slide.png` | Широкая версия для слайда: доля ожирения по когортам. | NHANES, модель | 3 984 |
 | `meta_summary_slide.png` | Широкая версия forest plot для слайда. | NHANES / BRFSS / AI4FoodDB | 3 984 / 50 000 / 98 |
 | `model_auc_slide.png` | Компактное сравнение AUC: baseline vs логит. | NHANES, test | 996 |
+| `blocks_importance_slide.png` | Только четыре привычки: ΔAUC с 95% CI; контроль — в сноске. | NHANES, test | 996 |
 | `notebook_bmi_hist.png` | Как распределён ИМТ в модели? | NHANES, модель | 3 984 |
 | `notebook_calibration.png` | То же калибровочная кривая в ноутбуке. | NHANES, test | 996 |
 | `notebook_pca.png` | То же PCA, воспроизведённое в ноутбуке. | NHANES, полные строки | 3 989 |
