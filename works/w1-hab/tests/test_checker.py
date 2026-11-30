@@ -36,7 +36,7 @@ class CheckerTest(unittest.TestCase):
         )
         self.assertEqual(res.returncode, 0, res.stderr)
         report = json.loads((ROOT / "works" / "w1-hab" / "review" / "report.json").read_text(encoding="utf-8"))
-        self.assertEqual(report["checker_version"], 4)
+        self.assertEqual(report["checker_version"], 5)
         checks = {c["check"] for crit in report["criteria"] for c in crit["checks"]}
         for name in [
             "коды отказа не попали в минуты активности",

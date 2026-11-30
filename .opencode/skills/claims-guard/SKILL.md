@@ -1,7 +1,7 @@
 ---
 name: claims-guard
 description: Scans reports, notebooks and handovers for non-negated causal wording and checks a hypothesis ledger (H1/H2/H3) against configured verdicts. Writes review/claims.json + Markdown and fails on causal claims or verdict mismatches.
-version: 1
+version: 2
 ---
 
 # Claims guard
@@ -29,18 +29,26 @@ Example: `examples/hab01_claims.json`.
 1. Collect Markdown, HTML, notebook and text files matching `text_globs`.
 2. Strip HTML tags and notebook JSON; ignore base64 outputs.
 3. Split text into sentences and search causal patterns.
-4. Treat a match as **negated** when a negation cue sits immediately before
-   it (`не`, `no`, `not`, `а не`, `rather than`, `instead of`, …).
+4. Treat a match as **negated** only when a negation cue is among the last
+   3 words of the **same clause** (`не`, `no`, `not`, `а не`, `rather than`…),
+   or when a negated reporting verb introduces it ("we do not claim that…",
+   «нельзя утверждать, что…»). A negation elsewhere in the sentence and
+   comparatives such as «чем» do not excuse a claim.
 5. For each hypothesis, find sentences containing its ID and classify the
    verdict by the first matching pattern in `priority`.
-6. Compare with `expected` and `required_in`.
+6. Compare with the **expected verdict computed by the pipeline**
+   (`expected_from`: `{"file": "out/metrics.json", "path": "hypotheses.H2"}`)
+   and `required_in`. A static `expected` still works but is reported in
+   `gap` — it hard-codes a conclusion and fails a legitimate rerun.
 7. Write `claims.json` and `claims.md`; exit `1` on errors.
 
 ## Hard errors
 
-- non-negated causal wording (`вызывает`, `влияет`, `приводит к`,
-  `causes`, `leads to`, `results in`, `increases risk`, `effect of`);
-- hypothesis verdict differs from `expected`;
+- non-negated causal wording (`вызывает`, `влияет`, `влияние`, `воздействие`,
+  `приводит к`, `causes`, `leads to`, `results in`, `increases risk`,
+  `effect of`, `impact on`);
+- hypothesis verdict differs from the expected verdict, or `expected_from`
+  cannot be resolved;
 - verdict absent from a file listed in `required_in`;
 - conflicting verdicts for the same hypothesis (unless `allow_multiple`).
 
@@ -86,5 +94,10 @@ python -m unittest discover -s .opencode/skills/claims-guard/tests
 - Allowing a hypothesis to disappear from the report after a model rerun.
 
 ## CHANGELOG
+
+- v2 (2026-11-30): negation limited to the same clause (3 words) or a negated
+  reporting verb; «чем» is not a negation; noun forms (влияние, воздействие,
+  impact on); verdicts from `metrics.json → hypotheses` (`expected_from`).
+  Found by probe: 3 of 4 causal sentences passed v1.
 
 - v1 (2026-11-30): extracted from HAB-01 hypothesis wording and audit.

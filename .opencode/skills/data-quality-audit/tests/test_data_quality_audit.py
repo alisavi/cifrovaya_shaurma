@@ -127,6 +127,43 @@ class DataQualityAuditTests(unittest.TestCase):
         self.assertEqual(result["summary"]["errors"], 0, errors(result))
         self.assertEqual(result["rows"], 4082)
 
+    # --- v2 regressions -----------------------------------------------------
+
+    def test_hard_range_violation_is_error(self):
+        df = clean_df()
+        df.loc[0, "y"] = 140286.0  # e.g. 99 days x 9999 minutes leaked into a total
+        result = mod.audit(df, rules(hard_ranges={"y": [0, 20160]}))
+        self.assertEqual(result["summary"]["status"], "error")
+        hard = [c for c in result["checks"] if c["id"] == "hard_ranges"][0]
+        self.assertEqual(hard["status"], "error")
+        self.assertEqual(hard["detail"]["y"]["max"], 140286.0)
+
+    def test_soft_range_stays_warning(self):
+        df = clean_df()
+        df.loc[0, "x"] = 150.0
+        result = mod.audit(df, rules())
+        self.assertEqual(result["summary"]["errors"], 0)
+
+    def test_duplicates_compared_with_model_sample(self):
+        df = clean_df()
+        metrics = {"sample": {"duplicates": 3, "duplicates_model": 0}}
+        result = mod.audit(df, rules(), metrics)
+        dup = [c for c in result["checks"] if c["id"] == "metrics_duplicates"][0]
+        self.assertEqual(dup["status"], "ok")
+        self.assertIn("duplicates_model", dup["evidence"])
+
+    def test_pre_audit_activity_bug_fails_hab01_rules(self):
+        rules_path = ROOT / ".opencode/skills/data-quality-audit/examples/hab01_model_rules.json"
+        hab = json.loads(rules_path.read_text(encoding="utf-8"))
+        df = pd.DataFrame({
+            "SEQN": [1, 2, 3], "obesity": [0, 1, 0],
+            "log_mvpa": [np.log1p(300), np.log1p(140286), np.log1p(0)],
+        })
+        hab["required_columns"] = ["SEQN", "obesity"]
+        hab["hard_ranges"] = {"log_mvpa": hab["hard_ranges"]["log_mvpa"]}
+        result = mod.audit(df, hab)
+        self.assertEqual(result["summary"]["status"], "error")
+
 
 if __name__ == "__main__":
     unittest.main()

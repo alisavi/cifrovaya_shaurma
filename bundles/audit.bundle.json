@@ -1,7 +1,7 @@
 {
   "id": "audit",
   "title": "Audit: проверки качества, утечек, формулировок и чисел",
-  "version": 1,
+  "version": 2,
   "status": "active",
   "skills": [
     {
@@ -52,6 +52,8 @@
     "Audit skills only report; they do not impute, delete rows, rewrite reports or assign a grade.",
     "Hard errors block submission; warnings need a recorded human decision.",
     "Every check must include evidence and a machine-readable status.",
-    "Config paths are repository-relative; numbers come from metrics.json/factors.csv, not from prose."
-  ]
+    "Config paths are repository-relative; numbers come from metrics.json/factors.csv, not from prose.",
+    "Run all four with `python shared/run_audits.py`; shared/checker.py folds the results into the rubric and marks an audit older than metrics.json as stale."
+  ],
+  "runner": "shared/run_audits.py"
 }

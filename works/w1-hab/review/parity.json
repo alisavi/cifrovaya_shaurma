@@ -1,7 +1,7 @@
 {
   "skill": "report-parity",
-  "generated_at": "2026-11-30T05:43:48+00:00",
-  "root": ".",
+  "generated_at": "2026-11-30T06:15:49+00:00",
+  "root": "C:\\Users\\SHAIBAL\\Documents\\Default Project\\workspace",
   "summary": {
     "status": "ok",
     "errors": 0,
@@ -293,5 +293,97 @@
     }
   ],
   "stale_hits": [],
+  "stale_from": [
+    {
+      "fact": "n_model",
+      "status": "derived",
+      "old": "3984",
+      "new": "4082"
+    },
+    {
+      "fact": "events",
+      "status": "derived",
+      "old": "1726",
+      "new": "1769"
+    },
+    {
+      "fact": "test_auc",
+      "status": "derived",
+      "old": "0.667",
+      "new": "0.654"
+    },
+    {
+      "fact": "auc_ci_low",
+      "status": "derived",
+      "old": "0.632",
+      "new": "0.620"
+    },
+    {
+      "fact": "auc_ci_high",
+      "status": "derived",
+      "old": "0.699",
+      "new": "0.684"
+    },
+    {
+      "fact": "cv_auc",
+      "status": "derived",
+      "old": "0.661",
+      "new": "0.675"
+    },
+    {
+      "fact": "n_train",
+      "status": "derived",
+      "old": "2988",
+      "new": "3061"
+    },
+    {
+      "fact": "n_test",
+      "status": "derived",
+      "old": "996",
+      "new": "1021"
+    },
+    {
+      "fact": "test_events",
+      "status": "derived",
+      "old": "432",
+      "new": "442"
+    },
+    {
+      "fact": "phq_or",
+      "status": "derived",
+      "old": "1.090",
+      "new": "1.092"
+    },
+    {
+      "fact": "phq_ci_low",
+      "status": "derived",
+      "old": "0.998",
+      "new": "1.004"
+    },
+    {
+      "fact": "phq_ci_high",
+      "status": "derived",
+      "old": "1.192",
+      "new": "1.199"
+    },
+    {
+      "fact": "nutrition_delta_auc",
+      "status": "derived",
+      "old": "0.041",
+      "new": "0.038"
+    },
+    {
+      "fact": "nutrition_ci_low",
+      "status": "derived",
+      "old": "0.022",
+      "new": "0.013"
+    },
+    {
+      "fact": "nutrition_ci_high",
+      "status": "derived",
+      "old": "0.060",
+      "new": "0.061"
+    }
+  ],
   "guarded": []
 }

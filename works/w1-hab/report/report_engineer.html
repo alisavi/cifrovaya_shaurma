@@ -29,7 +29,7 @@
     </style>
 </head>
 <body><div class="wrap">
-<div class="meta">W1-HAB · REPORT-ENG · v1.0 · 2026-11-30 05:29 UTC · seed 42 · n=4082 · 9254 строк raw · прогон 4.3 мин</div>
+<div class="meta">W1-HAB · REPORT-ENG · v1.0 · 2026-11-30 06:12 UTC · seed 42 · n=4082 · 9254 строк raw · прогон 4.7 мин</div>
 <h1>Связь привычек с ожирением: инженерный отчёт</h1>
 <p class="sub">То же содержание, что в <a href="report.html">яркой версии</a>; меняется только подача. Наблюдательные данные: ассоциации, не причинность.</p>
 
@@ -318,7 +318,7 @@
 <tr><td>3</td><td>241</td><td>54%</td></tr>
 <tr><td>4</td><td>24</td><td>62%</td></tr></tbody></table>
 <p class="small">AUC счёта = 0.564; логит на четырёх флагах (CV) = 0.568; полная модель (CV) = 0.675.</p>
-<div class="note"><b>Стоимость.</b> Полный прогон конвейера: 4.3 мин (измерено; 1000 bootstrap + 1000 permutation). Вручную: ~2–3 ч (оценка). Токены сессии учитывает харнес OpenCode; фактические числа — в <code>review/llm_report_review.md</code>.</div>
+<div class="note"><b>Стоимость.</b> Полный прогон конвейера: 4.7 мин (измерено; 1000 bootstrap + 1000 permutation). Вручную: ~2–3 ч (оценка). Токены сессии учитывает харнес OpenCode; фактические числа — в <code>review/llm_report_review.md</code>.</div>
 
 <h2>7. Внешние проверки</h2>
 <h3>BRFSS 2024 · n = 50,000</h3>
@@ -354,11 +354,11 @@
 <h2>8. Выводы-гипотезы</h2>
 <ul>
 <li>Питание — точечно самый сильный блок привычек, но 95% CI блоков пересекаются, поэтому ранг не устойчив.</li>
-<li>Стресс-прокси (PHQ-9): H2 формально подтверждена: OR PHQ-9 1.092 (1.004–1.199), граница близка к 1.</li>
+<li>Стресс-прокси (PHQ-9): H2 формально подтверждена, но хрупко: OR PHQ-9 1.092 (1.004–1.199), граница близка к 1.</li>
 <li>Когорты: самая высокая доля ожирения — «Высокий стресс и малоподвижность» (55%), самая низкая — «Низкий стресс и хороший сон» (39%); это описательное различие, не причинный эффект.</li>
 <li>Все утверждения — ассоциации. Для причинных выводов нужны продольные данные и контроль конфаундеров.</li>
 </ul>
-<p class="small"><b>Проверка гипотез.</b> H1 не подтверждена: разность с «сон, активность» включает 0. H2 формально подтверждена: OR PHQ-9 1.092 (1.004–1.199), граница близка к 1. H3 не подтверждена: CI исключает 1 только в BRFSS.</p>
+<p class="small"><b>Проверка гипотез.</b> H1 не подтверждена: разность с «сон, активность» включает 0. H2 формально подтверждена, но хрупко: OR PHQ-9 1.092 (1.004–1.199), граница близка к 1. H3 не подтверждена: CI исключает 1 только в BRFSS.</p>
 <p class="small"><b>Как это помогает:</b> работа сужает пространство гипотез — показывает, какие блоки и когорты проверять в первую очередь, и честно фиксирует, где 95% CI не позволяет утверждать направление. Это основа для продольного исследования и профилактики, а не готовая рекомендация.</p>
 
 <h2>9. Ограничения</h2>
@@ -375,9 +375,9 @@
 <p class="small">Seed = 42; pandas 2.2.2, numpy 1.26.4, scikit-learn 1.6.0. Запуск: <code>python analysis.py</code>. Данные: <code>data/fetch.py</code>; хеши выше и в паспорте. Артефакты: <code>out/metrics.json</code>, <code>out/factors.csv</code>, <code>out/harmonisation.csv</code>, <code>out/notebook_run.json</code>, <code>out/figures/</code>. Заморозка КТ-2: <code>data/processed/nhanes_freeze.json</code> (n = 4,082).</p>
 <p class="small">ML-A handover: <code>handover/CARD.md</code>, <code>handover/contract.json</code>, <code>handover/model.joblib</code>.</p>
 
-        <p>Взвешенное соответствие рубрике: <b>1.00</b>;
-        блокеров: <b>0</b>. Это техническая проверка, не оценка.</p>
-        <table><thead><tr><th>Критерий</th><th>Статус</th><th>Вес</th></tr></thead><tbody><tr><td>passport</td><td>ok</td><td>0.12</td></tr><tr><td>structure</td><td>ok</td><td>0.06</td></tr><tr><td>features</td><td>ok</td><td>0.15</td></tr><tr><td>cleaning</td><td>ok</td><td>0.15</td></tr><tr><td>modeling</td><td>ok</td><td>0.20</td></tr><tr><td>factors</td><td>ok</td><td>0.15</td></tr><tr><td>report</td><td>ok</td><td>0.08</td></tr><tr><td>causality</td><td>ok</td><td>0.05</td></tr><tr><td>reproducibility</td><td>ok</td><td>0.04</td></tr></tbody></table>
+        <p>Взвешенное соответствие рубрике: <b>0.76</b>;
+        блокеров: <b>2</b>. Это техническая проверка, не оценка.</p>
+        <table><thead><tr><th>Критерий</th><th>Статус</th><th>Вес</th></tr></thead><tbody><tr><td>passport</td><td>ok</td><td>0.12</td></tr><tr><td>structure</td><td>ok</td><td>0.06</td></tr><tr><td>features</td><td>ok</td><td>0.15</td></tr><tr><td>cleaning</td><td>partial</td><td>0.15</td></tr><tr><td>modeling</td><td>partial</td><td>0.20</td></tr><tr><td>factors</td><td>ok</td><td>0.15</td></tr><tr><td>report</td><td>partial</td><td>0.08</td></tr><tr><td>causality</td><td>partial</td><td>0.05</td></tr><tr><td>reproducibility</td><td>ok</td><td>0.04</td></tr></tbody></table>
         
 <p class="small">Оценку за практику ставит человек; checker проверяет только соответствие рубрике.</p>
 </div></body></html>

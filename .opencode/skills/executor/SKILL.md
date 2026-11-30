@@ -121,6 +121,8 @@ python make_presentation_figures.py
 - [ ] `python -m unittest discover -s ml_a/tests`, `-s ml_b/tests`,
       `-s tests` — OK;
 - [ ] `python handover/verify.py` — OK;
+- [ ] `python ../../shared/run_audits.py` — 4 аудита без ошибок
+      (data quality, leakage, claims, parity); предупреждения решены;
 - [ ] `python ../../shared/checker.py` — 0 blockers; каждый `gap` разобран;
 - [ ] notebook выполнен без ошибок;
 - [ ] в README, notebook и деке нет старых чисел (grep по прежним n/AUC);

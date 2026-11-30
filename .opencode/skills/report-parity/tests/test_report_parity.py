@@ -179,6 +179,68 @@ class ReportParityTests(unittest.TestCase):
             payload = json.loads((out / "parity.json").read_text(encoding="utf-8"))
             self.assertEqual(payload["summary"]["status"], "ok")
 
+    # --- v2 regressions -----------------------------------------------------
+
+    def test_fact_not_found_inside_longer_number(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            (tmp / "doc.md").write_text("Test AUC 0.6541; n = 40820.\n", encoding="utf-8")
+            config = {"facts": [
+                {"id": "auc", "source": {"literal": 0.654}, "kind": "float", "decimals": 3, "required_in": ["doc.md"]},
+                {"id": "n", "source": {"literal": 4082}, "kind": "int", "required_in": ["doc.md"]},
+            ]}
+            proc, payload = run_parity(tmp, config)
+            status = {f["id"]: f["status"] for f in payload["facts"]}
+            self.assertEqual(status, {"auc": "error", "n": "error"})
+            self.assertEqual(proc.returncode, 1)
+
+    def test_nbsp_thousands_separator_is_found(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            (tmp / "doc.md").write_text("n = 4\u00a0082 участника\n", encoding="utf-8")
+            config = {"facts": [{"id": "n", "source": {"literal": 4082}, "kind": "int", "required_in": ["doc.md"]}]}
+            proc, payload = run_parity(tmp, config)
+            self.assertEqual(payload["facts"][0]["status"], "ok", payload)
+
+    def test_stale_from_git_ref_flags_old_value_next_to_its_label(self):
+        import shutil
+        if not shutil.which("git"):
+            self.skipTest("git not available")
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            git = lambda *a: subprocess.run(["git", "-C", str(tmp), *a], check=True, capture_output=True)
+            git("init", "-q")
+            git("config", "user.email", "t@example.com")
+            git("config", "user.name", "t")
+            (tmp / "metrics.json").write_text(json.dumps({"auc": 0.667}), encoding="utf-8")
+            git("add", "metrics.json")
+            git("commit", "-qm", "old run")
+            (tmp / "metrics.json").write_text(json.dumps({"auc": 0.654}), encoding="utf-8")
+            (tmp / "doc.md").write_text(
+                "Test AUC 0.654 now. Old line: test AUC 0.667. CV 5-fold AUC 0.667 is a different number.",
+                encoding="utf-8")
+            config = {
+                "facts": [{"id": "test_auc", "source": {"file": "metrics.json", "path": "auc"},
+                           "kind": "float", "decimals": 3, "required_in": ["doc.md"],
+                           "context": "test[^0-9]{0,20}AUC"}],
+                "stale_from": {"git_ref": "HEAD", "severity": "error", "context_chars": 40},
+            }
+            proc, payload = run_parity(tmp, config)
+            self.assertEqual(payload["stale_from"][0]["status"], "derived")
+            self.assertEqual(len(payload["stale_hits"]), 1, payload["stale_hits"])
+            self.assertIn("test AUC 0.667", payload["stale_hits"][0]["context"])
+            self.assertEqual(proc.returncode, 1)
+
+    def test_stale_from_skips_facts_without_context(self):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            (tmp / "doc.md").write_text("AUC 0.654", encoding="utf-8")
+            config = {"facts": [{"id": "auc", "source": {"literal": 0.654}, "kind": "float",
+                                 "decimals": 3, "required_in": ["doc.md"]}],
+                      "stale_from": {"git_ref": "HEAD"}}
+            proc, payload = run_parity(tmp, config)
+            self.assertEqual(payload["stale_hits"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

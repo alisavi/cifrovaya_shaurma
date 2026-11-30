@@ -1,7 +1,7 @@
 {
   "rubric": "practice-v1",
-  "checker_version": 4,
-  "checked_at": "2026-11-30T05:45:28+00:00",
+  "checker_version": 5,
+  "checked_at": "2026-11-30T06:16:02+00:00",
   "artifacts": {
     "works/w1-hab/spec.md": "ok",
     "works/w1-hab/data/PASSPORT.md": "ok",
@@ -132,7 +132,8 @@
         "пропуски не считаются выбросами: каждое правило фиксирует missing_kept",
         "средним не заполняли: none (complete-case); no mean/median filling",
         "n до/после сходится по шагам: 9254 → 4082 за 12 шагов",
-        "коды отказа не попали в минуты активности: max MVPA = 14,580 мин/нед (предел 20,160)"
+        "коды отказа не попали в минуты активности: max MVPA = 14,580 мин/нед (предел 20,160)",
+        "аудит качества данных (data-quality-audit): data_quality.json: warning; предупреждения (нужно решение человека): iqr_outliers"
       ],
       "gap": [],
       "checks": [
@@ -175,6 +176,11 @@
           "check": "коды отказа не попали в минуты активности",
           "status": "ok",
           "evidence": "max MVPA = 14,580 мин/нед (предел 20,160)"
+        },
+        {
+          "check": "аудит качества данных (data-quality-audit)",
+          "status": "ok",
+          "evidence": "data_quality.json: warning; предупреждения (нужно решение человека): iqr_outliers"
         }
       ],
       "blockers": []
@@ -189,7 +195,8 @@
         "логистическая регрессия, test AUC и CV: test AUC=0.6542603490180449, CI=[0.6198564133299516, 0.6840311643228838], CV=0.674926337238646",
         "train/test не пересекаются и совпадают с split: train 3061, test 1021, пересечение 0; metrics.split 3061/1021",
         "permutation importance с CI: блоков: 5; ΔAUC + CI в factors.csv",
-        "метрики и random_state: seed=42"
+        "метрики и random_state: seed=42",
+        "аудит утечек (leakage-audit): leakage.json: ok"
       ],
       "gap": [],
       "checks": [
@@ -217,6 +224,11 @@
           "check": "метрики и random_state",
           "status": "ok",
           "evidence": "seed=42"
+        },
+        {
+          "check": "аудит утечек (leakage-audit)",
+          "status": "ok",
+          "evidence": "leakage.json: ok"
         }
       ],
       "blockers": []
@@ -269,18 +281,19 @@
       "status": "ok",
       "weight": 0.08,
       "evidence": [
-        "report.html существует: 1925945 байт",
+        "report.html существует: 1925965 байт",
         "секция «Традиционный способ»: «…гипертензия 140/90 и пульс >90. 7. Традиционный способ До ML ту же задачу решали бы табли…»",
         "числа отчёта согласованы с metrics.json / factors.csv: n, события, AUC, ΔAUC блоков, OR ключевых факторов найдены",
         "явные вердикты H1–H3: найдены: H1, H2, H3",
-        "нет NaN/None в тексте: чисто"
+        "нет NaN/None в тексте: чисто",
+        "числа во всех документах (report-parity): parity.json: ok"
       ],
       "gap": [],
       "checks": [
         {
           "check": "report.html существует",
           "status": "ok",
-          "evidence": "1925945 байт"
+          "evidence": "1925965 байт"
         },
         {
           "check": "секция «Традиционный способ»",
@@ -301,6 +314,11 @@
           "check": "нет NaN/None в тексте",
           "status": "ok",
           "evidence": "чисто"
+        },
+        {
+          "check": "числа во всех документах (report-parity)",
+          "status": "ok",
+          "evidence": "parity.json: ok"
         }
       ],
       "blockers": []
@@ -313,7 +331,8 @@
       "evidence": [
         "нет причинных формулировок: проверено источников: 5; находок нет",
         "выводы как гипотезы/ассоциации: «…сильный блок, но ранг не устойчив: ассоциация, не причина Питание — точечно са…»",
-        "ограничения наблюдательных данных: упомянуто: конфаундер, обратн, самоотч, complete-case"
+        "ограничения наблюдательных данных: упомянуто: конфаундер, обратн, самоотч, complete-case",
+        "формулировки и вердикты H1–H3 (claims-guard): claims.json: ok"
       ],
       "gap": [],
       "checks": [
@@ -331,6 +350,11 @@
           "check": "ограничения наблюдательных данных",
           "status": "ok",
           "evidence": "упомянуто: конфаундер, обратн, самоотч, complete-case"
+        },
+        {
+          "check": "формулировки и вердикты H1–H3 (claims-guard)",
+          "status": "ok",
+          "evidence": "claims.json: ok"
         }
       ],
       "blockers": []
@@ -384,6 +408,12 @@
     "open": 0,
     "closed": 7,
     "open_items": []
+  },
+  "audits": {
+    "data_quality.json": "warning",
+    "leakage.json": "ok",
+    "claims.json": "ok",
+    "parity.json": "ok"
   },
   "not_automated": [
     "достаточно ли строг критерий гипотезы (напр. совпадение знака при CI, включающем 1)",

@@ -432,6 +432,44 @@ def main() -> int:
     results["reproducibility"] = checks
 
     # ------------------------------------------------------------------
+    # Audit skills (shared/run_audits.py) folded into the rubric criteria.
+    # Absent -> not counted (run them!); stale (older than metrics.json) ->
+    # partial; hard error -> missing; warnings -> ok with the warnings quoted.
+    # ------------------------------------------------------------------
+    audit_map = {
+        "data_quality.json": ("cleaning", "аудит качества данных (data-quality-audit)"),
+        "leakage.json": ("modeling", "аудит утечек (leakage-audit)"),
+        "claims.json": ("causality", "формулировки и вердикты H1–H3 (claims-guard)"),
+        "parity.json": ("report", "числа во всех документах (report-parity)"),
+    }
+    metrics_time = str(metrics.get("generated_at", ""))
+    audits_summary = {}
+    for fname, (crit_id, label) in audit_map.items():
+        data = load_json(review / fname)
+        if not data:
+            audits_summary[fname] = "not run"
+            continue
+        summary = data.get("summary", {})
+        st = summary.get("status")
+        when = str(data.get("generated_at", ""))
+        audits_summary[fname] = st
+        if metrics_time and when and when < metrics_time:
+            add(results[crit_id], label, "partial",
+                f"устарел: {fname} от {when}, metrics.json от {metrics_time} — перезапустите shared/run_audits.py")
+            continue
+        if st == "error":
+            bad = [c.get("id") for c in data.get("checks", []) if c.get("status") == "error"]
+            bad += [h.get("id") for h in data.get("hypotheses", []) if h.get("status") == "error"]
+            bad += [f.get("id") for f in data.get("facts", []) if f.get("status") == "error"]
+            if data.get("causal_claims"):
+                bad.append(f"causal_claims={len(data['causal_claims'])}")
+            add(results[crit_id], label, False, f"{fname}: errors={summary.get('errors')}: {', '.join(map(str, bad[:6]))}")
+        else:
+            warn = [c.get("id") for c in data.get("checks", []) if c.get("status") == "warning"]
+            add(results[crit_id], label, True,
+                f"{fname}: {st}" + (f"; предупреждения (нужно решение человека): {', '.join(warn)}" if warn else ""))
+
+    # ------------------------------------------------------------------
     # Assemble report
     # ------------------------------------------------------------------
     score = {"ok": 1.0, "partial": 0.5, "missing": 0.0}
@@ -475,7 +513,7 @@ def main() -> int:
     overall = "ok" if weighted >= rubric.get("scoring", {}).get("pass_threshold", 0.8) and not blockers else ("partial" if weighted > 0 else "missing")
     out = {
         "rubric": rubric.get("id", "practice-v1"),
-        "checker_version": 4,
+        "checker_version": 5,
         "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "artifacts": artifacts,
         "criteria": criteria_out,
@@ -483,6 +521,7 @@ def main() -> int:
         "blockers": blockers,
         "forbidden_issues": forbidden_issues,
         "manual_review": manual,
+        "audits": audits_summary,
         "not_automated": [
             "достаточно ли строг критерий гипотезы (напр. совпадение знака при CI, включающем 1)",
             "корректность кодировок в исходном коде очистки, кроме проверяемых по выходам",
@@ -494,6 +533,7 @@ def main() -> int:
     (review / "report.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(f"checker: weighted_compliance={weighted:.4f}, blockers={len(blockers)}, status={overall}")
+    print("  audits           " + ", ".join(f"{k.split('.')[0]}={v}" for k, v in audits_summary.items()))
     if manual["open"] is None:
         print("  manual review    не выполнена (нет review/manual_review.md)")
     else:

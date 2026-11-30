@@ -155,9 +155,50 @@ class ClaimsGuardTests(unittest.TestCase):
         files = mod.collect_files(root, config["text_globs"], config.get("ignore_files", []))
         texts = {p.relative_to(root).as_posix(): mod.extract_text(p) for p in files}
         claims, _ = mod.scan_causal(texts, config["causal_patterns"], config["negation_cues"])
-        hypotheses = mod.scan_hypotheses(texts, config["hypotheses"])
+        hypotheses = mod.scan_hypotheses(texts, config["hypotheses"], root)
         self.assertEqual(claims, [])
         self.assertTrue(all(h["status"] == "ok" for h in hypotheses), hypotheses)
+
+    # --- v2 regressions -----------------------------------------------------
+
+    def _flagged(self, sentence):
+        claims, _ = mod.scan_causal({"x.md": sentence}, mod.DEFAULT_CAUSAL, mod.DEFAULT_NEGATIONS)
+        return bool(claims)
+
+    def test_distant_negation_does_not_excuse_claim(self):
+        self.assertTrue(self._flagged("We have no weights here, but short sleep causes obesity."))
+        self.assertTrue(self._flagged("Хотя данных по стрессу нет, сон влияет на ожирение."))
+
+    def test_comparative_is_not_negation(self):
+        self.assertTrue(self._flagged("Питание сильнее, чем стресс, влияет на вес."))
+
+    def test_causal_nouns_are_found(self):
+        self.assertTrue(self._flagged("Влияние сна на ожирение доказано."))
+        self.assertTrue(self._flagged("Diet has a strong impact on obesity."))
+
+    def test_negated_reporting_verb_is_negation(self):
+        self.assertFalse(self._flagged("We do not claim that diet causes obesity."))
+        self.assertFalse(self._flagged("Нельзя утверждать, что сон влияет на ожирение."))
+        self.assertFalse(self._flagged("Сон не влияет на вывод."))
+
+    def test_expected_from_reads_pipeline_verdict(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "out").mkdir()
+            (root / "out" / "metrics.json").write_text(
+                json.dumps({"hypotheses": {"H2": {"verdict": "not_confirmed"}}}), encoding="utf-8")
+            h = hyp("H2", None)
+            h.pop("expected", None)
+            h["expected_from"] = {"file": "out/metrics.json", "path": "hypotheses.H2"}
+            ok = mod.scan_hypotheses({"report.md": "H2 не подтверждена."}, [h], root)[0]
+            bad = mod.scan_hypotheses({"report.md": "H2 формально подтверждена, но хрупко."}, [h], root)[0]
+            self.assertEqual((ok["expected"], ok["status"]), ("not_confirmed", "ok"))
+            self.assertEqual(bad["status"], "error")
+
+    def test_static_expected_is_flagged_in_gap(self):
+        r = mod.scan_hypotheses({"report.md": "H1 не подтверждена."}, [hyp("H1", "not_confirmed")])[0]
+        self.assertTrue(any("static expected" in g for g in r["gap"]))
 
 
 if __name__ == "__main__":

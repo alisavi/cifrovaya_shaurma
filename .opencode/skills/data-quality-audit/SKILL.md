@@ -1,7 +1,7 @@
 ---
 name: data-quality-audit
 description: Deterministic audit of a modelling table — schema, duplicate IDs, target balance, missing codes, ranges, outliers and n before/after. Writes review/data_quality.json + Markdown and fails on hard errors.
-version: 1
+version: 2
 ---
 
 # Data quality audit
@@ -16,7 +16,8 @@ with an optional ID and binary/numeric target.
 
 - CSV/TSV/Parquet table.
 - Optional JSON rules: `id_column`, `target`, `missing_codes`,
-  `code_columns`, `required_columns`, `ranges`, `max_missing_pct`,
+  `code_columns`, `required_columns`, `ranges` (plausibility → warning),
+  `hard_ranges` (physically impossible → **error**), `max_missing_pct`,
   `outlier_iqr`.
 - Optional `out/metrics.json` for cross-checking `n_model`, `events`,
   `duplicates`.
@@ -40,9 +41,13 @@ Example rules: `examples/hab01_model_rules.json`.
 - input unreadable / required column missing;
 - duplicate ID values;
 - target missing entirely or constant;
-- `n_model` / `events` / `duplicates` disagree with `metrics.json`.
+- a value outside `hard_ranges` (e.g. activity > 20 160 min/week = a special
+  code that leaked into arithmetic);
+- `n_model` / `events` / duplicates disagree with `metrics.json`
+  (`duplicates_model` is preferred: compare the model table with the model
+  sample, not with the raw file).
 
-Ranges, missing codes and outliers are **warnings** by default: they need a
+`ranges`, missing codes and outliers are **warnings**: they need a
 human decision, not silent deletion. `code_columns` makes sentinel detection
 explicit; without it the script uses a conservative q01/q99 + 3 IQR heuristic
 so that age 77 and sleep 7–9 are not misreported as codes.
@@ -88,5 +93,11 @@ python -m unittest discover -s .opencode/skills/data-quality-audit/tests
 - Do not ignore a warning without recording the decision.
 
 ## CHANGELOG
+
+- v2 (2026-11-30): `hard_ranges` as errors (HAB-01: log_mvpa ≤ log1p(20 160));
+  duplicates compared with `duplicates_model`. Found by probe: the pre-audit
+  table with MVPA = 140 286 min/week passed v1 with one IQR warning.
+  Note: sentinel detection cannot see codes inside log-transformed columns —
+  use `hard_ranges` on the transformed scale.
 
 - v1 (2026-11-30): first version, extracted from HAB-01 cleaning audit.

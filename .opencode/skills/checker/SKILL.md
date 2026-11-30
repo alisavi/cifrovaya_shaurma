@@ -18,7 +18,8 @@ version: 5
 
 1. Прочитай рубрику. Если её нет — blocker `rubric_missing`; не придумывай
    критерии.
-2. Запусти `python shared/checker.py` (из корня репозитория; `--root PATH`
+2. Запусти `python shared/run_audits.py` (четыре аудит-скилла), затем
+   `python shared/checker.py` (из корня репозитория; `--root PATH`
    — для проверки другой копии). Он пишет `review/report.json` со статусами,
    evidence и gap по каждому критерию.
 3. Прочитай каждый `gap` и `blockers`; не смягчай и не скрывай их.
@@ -48,6 +49,7 @@ version: 5
 | factors | direction и strength в каждой строке; CI заполнен и содержит OR; **direction согласован с CI** (`positive` ⇔ ci_low > 1, `negative` ⇔ ci_high < 1); `ci_scope` = train и `n` = `split.n_train` |
 | report | HTML открывается; «Традиционный способ»; **в тексте есть n, события, AUC, ΔAUC каждого блока привычек и OR ключевых факторов** из metrics/factors; **вердикты H1–H3**; нет `NaN/None/null` |
 | causality | **основы** «вызыва-», «влия(ет/ние…)», «приводит к», «causes» во всех отчётах, двух README и markdown notebook (отрицания «не/нельзя/без» допускаются); ассоциации/гипотезы; ≥3 ограничения (конфаундеры, обратная причинность, самоотчёт, complete-case) |
+| все критерии | результаты аудитов из `review/*.json`: data quality → cleaning, leakage → modeling, claims → causality, parity → report; ошибка аудита → `missing`, аудит старше `metrics.json` → `partial` |
 | reproducibility | seed; ≥3 версии библиотек; скрипт загрузки; **KT-2 freeze: sha256 handover совпадает** (CRLF нормализуется) |
 
 ## Ручная проверка — процедура

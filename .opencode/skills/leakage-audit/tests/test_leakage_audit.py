@@ -184,6 +184,65 @@ class LeakageAuditTests(unittest.TestCase):
                            dataset_path, test_path)
         self.assertEqual(result["summary"]["errors"], 0, errors(result))
 
+    # --- v2 regressions -----------------------------------------------------
+
+    def test_train_row_inside_test_set_is_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            contract, df, test, dp, tp = make_handover(Path(d))
+            bad = test.copy()
+            bad.iloc[0] = df[df["split"] == "train"].drop(columns=["split"]).iloc[0].values
+            result = mod.audit(contract, df, bad, dp, tp)
+            ids = {c["id"] for c in errors(result)}
+            self.assertIn("test_set_is_test_split", ids)
+
+    def test_changed_test_values_are_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            contract, df, test, dp, tp = make_handover(Path(d))
+            bad = test.copy()
+            bad.loc[bad.index[0], "x"] = bad.loc[bad.index[0], "x"] + 1.0
+            result = mod.audit(contract, df, bad, dp, tp)
+            self.assertIn("test_rows_identical", {c["id"] for c in errors(result)})
+
+    def test_crlf_checkout_still_matches_hash(self):
+        with tempfile.TemporaryDirectory() as d:
+            contract, df, test, dp, tp = make_handover(Path(d))
+            CR, LF = bytes([13]), bytes([10])
+            raw = dp.read_bytes().replace(CR + LF, LF)
+            dp.write_bytes(raw.replace(LF, CR + LF))
+            contract["data_sha256"]["model_dataset"] = hashlib.sha256(raw).hexdigest()
+            result = mod.audit(contract, df, test, dp, tp)
+            hashes = [c for c in result["checks"] if c["id"] == "hash_model_dataset"]
+            self.assertEqual(hashes[0]["status"], "ok")
+            self.assertIn("CRLF", hashes[0]["evidence"])
+
+    def _model(self, df, fit_rows):
+        from sklearn.compose import ColumnTransformer
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.pipeline import Pipeline
+        from sklearn.preprocessing import StandardScaler
+
+        pipe = Pipeline([
+            ("pre", ColumnTransformer([("num", StandardScaler(), ["x", "z"])])),
+            ("lr", LogisticRegression()),
+        ])
+        pipe.named_steps["pre"].fit(df.loc[fit_rows, ["x", "z"]])
+        return pipe
+
+    def test_scaler_fitted_on_train_is_ok(self):
+        with tempfile.TemporaryDirectory() as d:
+            contract, df, test, dp, tp = make_handover(Path(d))
+            model = self._model(df, df["split"] == "train")
+            result = mod.audit(contract, df, test, dp, tp, model=model)
+            checks = [c for c in result["checks"] if c["id"].startswith("scaler_fit")]
+            self.assertEqual(checks[0]["status"], "ok")
+
+    def test_scaler_fitted_on_all_rows_is_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            contract, df, test, dp, tp = make_handover(Path(d))
+            model = self._model(df, df.index == df.index)
+            result = mod.audit(contract, df, test, dp, tp, model=model)
+            self.assertTrue(any(c["id"].startswith("scaler_fit") for c in errors(result)))
+
 
 if __name__ == "__main__":
     unittest.main()

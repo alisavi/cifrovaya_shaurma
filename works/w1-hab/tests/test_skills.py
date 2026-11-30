@@ -18,8 +18,30 @@ def frontmatter(path: Path) -> dict:
 
 class SkillsTest(unittest.TestCase):
     def setUp(self):
-        self.bundle = json.loads((ROOT / "bundles" / "education.bundle.json").read_text(encoding="utf-8"))
         self.index = json.loads((ROOT / "bundles" / "index.json").read_text(encoding="utf-8"))
+        # every bundle registered in the index, not only the active one
+        self.bundles = [
+            json.loads((ROOT / "bundles" / entry["file"]).read_text(encoding="utf-8"))
+            for entry in self.index["bundles"].values()
+        ]
+        self.bundle = next(b for b in self.bundles if b["id"] == "education")
+
+    def test_every_bundle_is_registered_and_consistent(self):
+        self.assertGreaterEqual(len(self.bundles), 2)
+        for b in self.bundles:
+            entry = self.index["bundles"][b["id"]]
+            self.assertEqual(entry["version"], b["version"], b["id"])
+            self.assertEqual(sorted(entry["skills"]), sorted(s["id"] for s in b["skills"]), b["id"])
+            for skill in b["skills"]:
+                path = ROOT / skill["path"]
+                self.assertTrue(path.is_file(), skill["path"])
+                fm = frontmatter(path)
+                self.assertEqual(fm["name"].strip(), skill["id"])
+                self.assertTrue(fm.get("version", "").strip().isdigit(), skill["id"])
+                scripts = list((path.parent / "scripts").glob("*.py"))
+                tests = list((path.parent / "tests").glob("test_*.py"))
+                if scripts:
+                    self.assertTrue(tests, f"{skill['id']}: scripts without tests")
 
     def test_bundle_paths_exist(self):
         for skill in self.bundle["skills"]:

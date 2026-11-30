@@ -25,6 +25,11 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def sha256_lf(path: Path) -> str:
+    """sha256 with CRLF normalised to LF (git core.autocrlf rewrites CSVs on Windows)."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def read_table(path: Path) -> pd.DataFrame:
     if path.suffix.lower() in {".parquet", ".pq"}:
         return pd.read_parquet(path)
@@ -47,6 +52,57 @@ def add(checks: list[dict], cid: str, status: str, evidence: str, detail: Any = 
     checks.append(item)
 
 
+def _fitted_scalers(obj, columns=None):
+    """Yield (scaler, column names) for StandardScaler-like steps in a fitted model."""
+    from sklearn.compose import ColumnTransformer
+    from sklearn.pipeline import Pipeline
+
+    if isinstance(obj, Pipeline):
+        for _, step in obj.steps:
+            yield from _fitted_scalers(step, columns)
+    elif isinstance(obj, ColumnTransformer):
+        for _, trans, cols in getattr(obj, "transformers_", []):
+            if isinstance(cols, (list, tuple)) and all(isinstance(c, str) for c in cols):
+                yield from _fitted_scalers(trans, list(cols))
+    elif hasattr(obj, "mean_") and columns is not None and len(columns) == len(obj.mean_):
+        yield obj, columns
+
+
+def scaler_checks(model, dataset: pd.DataFrame):
+    """Was preprocessing fitted on train rows only?
+
+    Compare each fitted scaler's ``mean_`` with the column means of the train
+    rows and of all rows. Matching train -> ok; matching all rows (and not
+    train) -> preprocessing saw the test set.
+    """
+    split = dataset["split"].astype(str).str.lower().str.strip()
+    out = []
+    for i, (scaler, cols) in enumerate(_fitted_scalers(model)):
+        missing = [c for c in cols if c not in dataset.columns]
+        if missing:
+            out.append((f"scaler_fit_{i}", "warning", f"scaler columns missing from dataset: {missing}", None))
+            continue
+        num = dataset[cols].apply(pd.to_numeric, errors="coerce")
+        m_train = num[split == "train"].mean().to_numpy()
+        m_all = num.mean().to_numpy()
+        fitted = np.asarray(scaler.mean_, dtype=float)
+        d_train = float(np.max(np.abs(fitted - m_train)))
+        d_all = float(np.max(np.abs(fitted - m_all)))
+        if np.allclose(fitted, m_train, rtol=1e-6, atol=1e-9):
+            out.append((f"scaler_fit_{i}", "ok", f"scaler mean_ == train means ({len(cols)} columns)", None))
+        elif np.allclose(fitted, m_all, rtol=1e-6, atol=1e-9):
+            out.append((f"scaler_fit_{i}", "error",
+                        "scaler mean_ == mean of ALL rows: preprocessing was fitted on train+test",
+                        {"max_diff_train": d_train, "max_diff_all": d_all}))
+        else:
+            out.append((f"scaler_fit_{i}", "warning",
+                        "scaler mean_ matches neither train nor all rows (different data/filters?)",
+                        {"max_diff_train": d_train, "max_diff_all": d_all}))
+    if not out:
+        out.append(("scaler_fit", "warning", "no fitted scaler with named columns found in model", None))
+    return out
+
+
 def resolve_paths(contract_path: Path, args) -> tuple[Path, Path | None]:
     base = contract_path.parent
     dataset = args.dataset or base / "model_dataset.csv"
@@ -57,7 +113,7 @@ def resolve_paths(contract_path: Path, args) -> tuple[Path, Path | None]:
 def audit(contract: dict, dataset: pd.DataFrame, test_set: pd.DataFrame | None,
           dataset_path: Path, test_set_path: Path | None,
           id_col: str | None = None, target: str | None = None,
-          auc_threshold: float = 0.95) -> dict:
+          auc_threshold: float = 0.95, model: Any = None) -> dict:
     checks: list[dict] = []
     errors = 0
     warnings = 0
@@ -134,6 +190,29 @@ def audit(contract: dict, dataset: pd.DataFrame, test_set: pd.DataFrame | None,
             extra = set(tids) - dids
             rec("test_subset", "error" if extra else "ok",
                 f"{len(extra)} test ids absent from dataset" if extra else "all test ids in dataset")
+            if test_ids is not None:
+                leaked = set(tids) & (train_ids or set())
+                not_frozen = test_ids - set(tids)
+                rec("test_set_is_test_split", "error" if leaked or not_frozen else "ok",
+                    (f"{len(leaked)} TRAIN ids inside test_set; "
+                     f"{len(not_frozen)} split=='test' ids missing from test_set")
+                    if leaked or not_frozen else "test_set ids == dataset split=='test' ids",
+                    {"train_ids_in_test_set": sorted(leaked)[:20],
+                     "missing_test_ids": sorted(not_frozen)[:20]} if leaked or not_frozen else None)
+                # identical values for every shared column
+                cols = [c for c in test_set.columns if c in dataset.columns and c not in {id_col, "split"}]
+                if cols:
+                    left = test_set.assign(_id=tids.values).set_index("_id")[cols]
+                    right = dataset.assign(_id=normalise_id(dataset[id_col]).values).set_index("_id")[cols]
+                    common = left.index.intersection(right.index)
+                    a, b = left.loc[common].sort_index(), right.loc[common].sort_index()
+                    diff = ~((a == b) | (a.isna() & b.isna()) |
+                             np.isclose(a.apply(pd.to_numeric, errors="coerce"),
+                                        b.apply(pd.to_numeric, errors="coerce"), equal_nan=False))
+                    bad_rows = int(diff.any(axis=1).sum())
+                    rec("test_rows_identical", "error" if bad_rows else "ok",
+                        f"{bad_rows} test rows differ from the dataset" if bad_rows
+                        else f"{len(common)} rows identical on {len(cols)} columns")
         if "split" in test_set.columns:
             bad = sorted(set(test_set["split"].astype(str).str.lower()) - {"test"})
             rec("test_split_label", "warning" if bad else "ok",
@@ -177,9 +256,15 @@ def audit(contract: dict, dataset: pd.DataFrame, test_set: pd.DataFrame | None,
             rec(f"hash_{key}", "warning", "file for declared hash not found")
             continue
         actual = sha256_file(path)
-        rec(f"hash_{key}", "ok" if actual == expected else "error",
-            f"{path.name}: {'match' if actual == expected else 'MISMATCH'}",
-            {"expected": expected, "actual": actual})
+        actual_lf = sha256_lf(path)
+        if actual == expected:
+            verdict, note = "ok", "match"
+        elif actual_lf == expected:
+            verdict, note = "ok", "match after CRLF->LF normalisation (git autocrlf checkout)"
+        else:
+            verdict, note = "error", "MISMATCH"
+        rec(f"hash_{key}", verdict, f"{path.name}: {note}",
+            {"expected": expected, "actual": actual, "actual_lf": actual_lf})
 
     # Weak-feature scan on train rows only.
     if target in dataset.columns:
@@ -222,6 +307,10 @@ def audit(contract: dict, dataset: pd.DataFrame, test_set: pd.DataFrame | None,
             overlap_rows = int(pd.merge(tr.drop_duplicates(), te.drop_duplicates(), how="inner").shape[0])
             rec("duplicate_feature_rows", "warning" if overlap_rows else "ok",
                 f"{overlap_rows} identical feature rows in train and test" if overlap_rows else "none")
+
+    if model is not None and "split" in dataset.columns:
+        for cid, status_, evidence, detail in scaler_checks(model, dataset):
+            rec(cid, status_, evidence, detail)
 
     status = "error" if errors else "warning" if warnings else "ok"
     return {
@@ -270,6 +359,7 @@ def main() -> int:
     ap.add_argument("--id", dest="id_col")
     ap.add_argument("--target")
     ap.add_argument("--auc-threshold", type=float, default=0.95)
+    ap.add_argument("--model", type=Path, help="fitted model (joblib); default: <contract dir>/model.joblib if present")
     ap.add_argument("--out", type=Path, default=Path("review"))
     args = ap.parse_args()
 
@@ -283,8 +373,16 @@ def main() -> int:
         return 2
     dataset = read_table(dataset_path)
     test_set = read_table(test_set_path) if test_set_path else None
+    model_path = args.model or args.contract.parent / "model.joblib"
+    model = None
+    if model_path.exists():
+        import joblib
+
+        model = joblib.load(model_path)
     result = audit(contract, dataset, test_set, dataset_path, test_set_path,
-                   id_col=args.id_col, target=args.target, auc_threshold=args.auc_threshold)
+                   id_col=args.id_col, target=args.target, auc_threshold=args.auc_threshold,
+                   model=model)
+    result["files"]["model"] = str(model_path) if model is not None else None
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "leakage.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     write_markdown(result, args.out / "leakage.md")

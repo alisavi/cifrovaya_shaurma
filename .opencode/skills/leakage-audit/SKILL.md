@@ -1,7 +1,7 @@
 ---
 name: leakage-audit
 description: Audits a model handover for target/ID leakage, train/test overlap, contract hash/split mismatches and suspiciously strong single features. Writes review/leakage.json + Markdown and fails on hard errors.
-version: 1
+version: 2
 ---
 
 # Leakage audit
@@ -18,6 +18,8 @@ model?**
 - `handover/model_dataset.csv` — rows with `split` (train/test).
 - `handover/test_set.csv` — frozen test set.
 - Optional `--id SEQN`, `--target obesity`, `--auc-threshold 0.95`.
+- Optional `--model handover/model.joblib` (default: `model.joblib` next to
+  the contract) for the scaler-fit check.
 
 ## Checks
 
@@ -27,8 +29,15 @@ Hard errors:
 - ID column appears in `features`;
 - duplicate IDs;
 - test IDs are not a subset of the model dataset;
+- `test_set` IDs differ from the dataset's `split == "test"` IDs (a train
+  row inside the frozen test set, or a test row missing from it);
+- a frozen test row differs from the same row in the dataset;
+- the fitted scaler's `mean_` equals the mean of **all** rows instead of the
+  train rows (preprocessing fitted on train+test; needs `--model`);
 - train/test ID overlap;
-- contract hash for model dataset or test set does not match the file;
+- contract hash for model dataset or test set does not match the file
+  (a match after CRLF→LF normalisation is accepted and labelled, because
+  `git core.autocrlf` rewrites CSVs on Windows checkouts);
 - contract `n_train` / `n_test` disagree with the split.
 
 Warnings:
@@ -68,5 +77,9 @@ python -m unittest discover -s .opencode/skills/leakage-audit/tests
 - Reusing test rows for model selection.
 
 ## CHANGELOG
+
+- v2 (2026-11-30): test set must equal the dataset's test split row for row;
+  CRLF-tolerant hashes; scaler fitted on train vs all rows. Found by probe:
+  a train row swapped into `test_set.csv` passed v1.
 
 - v1 (2026-11-30): extracted from HAB-01 ML-A/ML-B contract tests.

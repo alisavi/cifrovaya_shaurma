@@ -1,7 +1,7 @@
 {
   "project": "w1-hab",
-  "generated_at": "2026-11-30T05:29:36+00:00",
-  "runtime_seconds": 257.1,
+  "generated_at": "2026-11-30T06:12:20+00:00",
+  "runtime_seconds": 281.5,
   "seed": 42,
   "target": {
     "name": "obesity",
@@ -411,6 +411,46 @@
     "log_mvpa": 1.121652520528946,
     "sed": 1.0381851583270378,
     "RIDAGEYR": 1.1208782594107543
+  },
+  "hypotheses": {
+    "H1": {
+      "verdict": "not_confirmed",
+      "criterion": "paired bootstrap ΔAUC (nutrition − block) CI excludes 0 for sleep, stress, activity",
+      "evidence": {
+        "сон": [
+          -0.012072158303653829,
+          0.0491038936997532
+        ],
+        "стресс": [
+          0.007460331512143347,
+          0.060624892655824436
+        ],
+        "активность": [
+          -0.004675815825271925,
+          0.05465946097410292
+        ]
+      }
+    },
+    "H2": {
+      "verdict": "fragile",
+      "criterion": "PHQ-9 OR > 1 and 95% CI excludes 1",
+      "evidence": {
+        "or": 1.092197966,
+        "ci": [
+          1.003575509,
+          1.198863538
+        ]
+      }
+    },
+    "H3": {
+      "verdict": "not_confirmed",
+      "criterion": "activity OR < 1 with CI excluding 1 in at least two datasets",
+      "evidence": {
+        "supported_in": [
+          "BRFSS"
+        ]
+      }
+    }
   },
   "traditional": {
     "rows": [

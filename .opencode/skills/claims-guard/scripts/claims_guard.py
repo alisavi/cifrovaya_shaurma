@@ -19,6 +19,8 @@ DEFAULT_CAUSAL = [
     r"привод(?:ит|ят|ил|ила|ящий) к",
     r"воздейств(?:ует|уют|овал|ующий)",
     r"причин(?:яет|яют|ил|ила|яющий)",
+    r"влияни(?:е|я|ю|ем|и)\b",
+    r"воздействи(?:е|я|ю|ем|и)\b",
     r"\bcauses?\b",
     r"\bcaused\b",
     r"\bleads? to\b",
@@ -31,10 +33,11 @@ DEFAULT_CAUSAL = [
     r"\baffected\b",
     r"\beffect of\b",
     r"\bimpact of\b",
+    r"\bimpacts? on\b",
 ]
 
 DEFAULT_NEGATIONS = [
-    "не ", "нет ", "нельзя", "неверно", "а не", "чем ",
+    "не ", "нет ", "нельзя", "неверно", "а не", "без",
     "no ", "not ", "never ", "without ", "rather than", "instead of",
     "does not", "do not", "did not", "is not", "are not", "cannot", "can't",
     "no causal", "not causal", "не причин", "не является причин",
@@ -80,9 +83,45 @@ def sentences(text: str) -> list[str]:
     return [p.strip() for p in parts if p.strip()]
 
 
+NEGATION_WINDOW_WORDS = 3
+REPORTING_NEGATION = re.compile(
+    r"(?:\bне|\bнельзя|\bnot|\bno|\bnever|\bcannot|n't)\s+(?:[\w'’-]+\s+){0,2}"
+    r"(?:claim\w*|say\w*|show\w*|prove\w*|suggest\w*|impl\w*|mean\w*|establish\w*|"
+    r"утвержд\w*|сказать|говор\w*|доказ\w*|означа\w*|следует|показыва\w*)"
+    r"[^.!?;]{0,80}$",
+    re.IGNORECASE,
+)
+
+
 def is_negated(sentence: str, start: int, negations: list[str]) -> bool:
-    prefix = sentence[max(0, start - 90):start].lower()
-    return any(cue in prefix for cue in negations)
+    """True only when a negation sits right before the causal verb.
+
+    Single-word cues ("не", "not", ...) must be among the last
+    NEGATION_WINDOW_WORDS words before the match; multi-word cues
+    ("rather than", "does not", ...) must lie inside that window. A negation
+    elsewhere in the sentence ("we have no weights, but X causes Y") does not
+    excuse the claim, and comparatives such as "чем" are not negations.
+    """
+    prefix = sentence[:start].lower()
+    # "We do not claim that X causes Y" / "Нельзя утверждать, что X влияет":
+    # a negated reporting verb negates the clause it introduces.
+    if REPORTING_NEGATION.search(prefix):
+        return True
+    # A negation only counts inside the same clause ("данных нет, сон влияет").
+    clause = re.split(r"[,;:—–()]|\bbut\b|\bно\b|\bhowever\b|\bоднако\b", prefix)[-1]
+    words = re.findall(r"[\w'’-]+", clause)
+    window_words = words[-NEGATION_WINDOW_WORDS:]
+    window_text = " ".join(window_words)
+    for cue in negations:
+        cue = cue.strip().lower()
+        if not cue or cue == "чем":
+            continue
+        if " " in cue:
+            if re.search(rf"(?:^|\s){re.escape(cue)}(?:\s|$)", window_text):
+                return True
+        elif cue in window_words:
+            return True
+    return False
 
 
 def scan_causal(texts: dict[str, str], patterns: list[str], negations: list[str]) -> tuple[list, list]:
@@ -105,7 +144,32 @@ def scan_causal(texts: dict[str, str], patterns: list[str], negations: list[str]
     return claims, negated
 
 
-def scan_hypotheses(texts: dict[str, str], hypotheses: list[dict]) -> list[dict]:
+def resolve_expected(h: dict, root: Path | None):
+    """Expected verdict from data (``expected_from``) or a static ``expected``.
+
+    ``expected_from = {"file": "out/metrics.json", "path": "hypotheses.H2"}``
+    reads the verdict the pipeline computed, so a rerun that legitimately
+    changes a conclusion moves the expectation with it instead of failing.
+    Returns (expected, source, error).
+    """
+    src = h.get("expected_from")
+    if not src:
+        return h.get("expected"), ("static" if h.get("expected") else None), None
+    if root is None:
+        return None, "expected_from", "expected_from needs --root"
+    path = root / src["file"]
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+        for part in str(src["path"]).split("."):
+            value = value[part]
+        if isinstance(value, dict):
+            value = value.get("verdict")
+        return str(value), f"{src['file']}:{src['path']}", None
+    except Exception as exc:  # noqa: BLE001 - report the actual problem
+        return None, f"{src.get('file')}:{src.get('path')}", f"expected_from unresolved: {exc}"
+
+
+def scan_hypotheses(texts: dict[str, str], hypotheses: list[dict], root: Path | None = None) -> list[dict]:
     results = []
     for h in hypotheses:
         hid = str(h.get("id", "")).strip()
@@ -129,11 +193,16 @@ def scan_hypotheses(texts: dict[str, str], hypotheses: list[dict]) -> list[dict]
                     evidence.append({"file": file, "sentence": sentence, "verdict": category})
         observed = {e["verdict"] for e in evidence}
         found = next((name for name in priority if name in observed), None)
-        expected = h.get("expected")
+        expected, expected_source, expected_error = resolve_expected(h, root)
         required_in = h.get("required_in") or []
         present_files = {e["file"] for e in evidence}
         status = "ok"
         gap = []
+        if expected_error:
+            status = "error"
+            gap.append(expected_error)
+        elif expected_source == "static":
+            gap.append("static expected verdict in config; prefer expected_from (computed by the pipeline)")
         if found is None:
             status = "warning"
             gap.append("verdict not found")
@@ -151,6 +220,7 @@ def scan_hypotheses(texts: dict[str, str], hypotheses: list[dict]) -> list[dict]
         results.append({
             "id": hid,
             "expected": expected,
+            "expected_source": expected_source,
             "found": found,
             "status": status,
             "gap": gap,
@@ -199,7 +269,7 @@ def main() -> int:
         texts[path.relative_to(args.root).as_posix()] = extract_text(path)
 
     claims, negated = scan_causal(texts, patterns, negations)
-    hyp = scan_hypotheses(texts, hypotheses)
+    hyp = scan_hypotheses(texts, hypotheses, args.root)
 
     errors = len(claims) + sum(1 for h in hyp if h["status"] == "error")
     warnings = sum(1 for h in hyp if h["status"] == "warning")

@@ -16,7 +16,8 @@
 | missingness | ok | none over threshold |
 | missing_codes | ok | none |
 | ranges | ok | all inside |
+| hard_ranges | ok | all inside 7 physical limits |
 | iqr_outliers | warning | 45 points beyond 3.0×IQR |
 | metrics_n_model | ok | metrics=4082, table=4082 |
 | metrics_events | ok | metrics=1769, table=1769 |
-| metrics_duplicates | ok | metrics=0, table=0 |
+| metrics_duplicates | ok | metrics.duplicates_model=0, table=0 |

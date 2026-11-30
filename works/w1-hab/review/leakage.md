@@ -18,6 +18,8 @@
 | train_test_overlap | ok | no shared ids |
 | duplicate_ids_test | ok | 0 duplicates on 'SEQN' |
 | test_subset | ok | all test ids in dataset |
+| test_set_is_test_split | ok | test_set ids == dataset split=='test' ids |
+| test_rows_identical | ok | 1021 rows identical on 19 columns |
 | contract_n_train | ok | contract=3061, dataset=3061 |
 | contract_n_test | ok | contract=1021, dataset=1021 |
 | test_rows | ok | contract=1021, test_set=1021 |
@@ -28,3 +30,4 @@
 | univariate_auc | ok | none >= 0.95 |
 | suspicious_feature_names | ok | none |
 | duplicate_feature_rows | ok | none |
+| scaler_fit_0 | ok | scaler mean_ == train means (13 columns) |

@@ -2008,7 +2008,7 @@ def hypothesis_verdicts(results, factors) -> dict:
               f"({p_lo:.3f}–{p_hi:.3f}) на 1 SD: CI исключает 1, но нижняя граница "
               "близка к 1, а permutation-вклад блока «стресс» неотличим от нуля. "
               "PHQ-9 — прокси дистресса, не шкала стресса.")
-        h2_short = f"H2 формально подтверждена: OR PHQ-9 {p_or:.3f} ({p_lo:.3f}–{p_hi:.3f}), граница близка к 1"
+        h2_short = f"H2 формально подтверждена, но хрупко: OR PHQ-9 {p_or:.3f} ({p_lo:.3f}–{p_hi:.3f}), граница близка к 1"
     else:
         h2 = (f"<b>H2 — не подтверждена.</b> OR PHQ-9 {p_or:.3f} ({p_lo:.3f}–{p_hi:.3f}) "
               "включает 1; направление не определено.")
@@ -2045,8 +2045,29 @@ def hypothesis_verdicts(results, factors) -> dict:
             f"{s_lo:.2f}–{s_hi:.2f}), а не MVPA."
         )
         h3_short = f"H3 не подтверждена: CI исключает 1 только в {where}"
+    # Machine-readable verdicts: the single source for claims-guard
+    # (expected_from = metrics.json:hypotheses.Hx).
+    codes = {
+        "H1": {
+            "verdict": "confirmed" if all(beats.values()) else "not_confirmed",
+            "criterion": "paired bootstrap ΔAUC (nutrition − block) CI excludes 0 for sleep, stress, activity",
+            "evidence": {b: [d["ci_low"], d["ci_high"]] for b, d in diff.items()},
+        },
+        "H2": {
+            # a formal pass is always reported as fragile: the lower bound sits
+            # next to 1 and the stress block adds nothing to AUC
+            "verdict": "fragile" if p_lo > 1 else "not_confirmed",
+            "criterion": "PHQ-9 OR > 1 and 95% CI excludes 1",
+            "evidence": {"or": p_or, "ci": [p_lo, p_hi]},
+        },
+        "H3": {
+            "verdict": "confirmed" if len(supported) >= 2 else "not_confirmed",
+            "criterion": "activity OR < 1 with CI excluding 1 in at least two datasets",
+            "evidence": {"supported_in": supported},
+        },
+    }
     return {"h1": h1, "h2": h2, "h3": h3, "h1_short": h1_short,
-            "h2_short": h2_short, "h3_short": h3_short}
+            "h2_short": h2_short, "h3_short": h3_short, "codes": codes}
 
 
 def build_report(results, checker=None, runtime_seconds=None):
@@ -3147,6 +3168,11 @@ def main():
         "freeze": freeze,
     }
 
+    canonical_factors, _ = load_mlb_factors(primary["factors"])
+    if canonical_factors is None:
+        canonical_factors = primary["factors"]
+    hv = hypothesis_verdicts(results, canonical_factors)
+
     # factors.csv
     primary["factors"].to_csv(OUT / "factors.csv", index=False, encoding="utf-8-sig")
     # Full-sample ML-A table kept separately (sensitivity only), so ML-B can
@@ -3165,6 +3191,12 @@ def main():
                 OUT / "factors.csv",
                 units_path=OUT / "factors.csv",
             )
+
+    # Same verdicts as the reports (canonical train-only factors when ML-B ran).
+    canonical_factors = load_mlb_factors(primary["factors"])[0]
+    hypothesis_codes = hypothesis_verdicts(
+        results, canonical_factors if canonical_factors is not None else primary["factors"]
+    )["codes"]
 
     # metrics.json
     metrics = {
@@ -3230,6 +3262,7 @@ def main():
         "blocks_n_columns": {b: len(c) for b, c in primary["blocks_cols"].items()},
         "blocks_paired_vs_nutrition": primary["block_diff"],
         "vif_train": primary["vif"],
+        "hypotheses": hypothesis_codes,
         "traditional": trad,
         "eda": eda,
         "clusters": clusters["summary"],
@@ -3252,6 +3285,7 @@ def main():
             "self-reported diet and sleep; reverse causality and under-reporting are possible",
         ],
         "causal_claim": False,
+        "hypotheses": hv["codes"],
         "versions": {
             "python": sys.version.split()[0],
             "pandas": pd.__version__,

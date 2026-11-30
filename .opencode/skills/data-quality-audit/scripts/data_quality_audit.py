@@ -25,6 +25,7 @@ def load_rules(path: Path | None) -> dict[str, Any]:
         "code_columns": {},
         "required_columns": [],
         "ranges": {},
+        "hard_ranges": {},
         "max_missing_pct": 40.0,
         "outlier_iqr": 3.0,
     }
@@ -154,6 +155,25 @@ def audit(df: pd.DataFrame, rules: dict, metrics: dict | None = None) -> dict:
             range_hits[col] = bad
     add("ranges", "warning" if range_hits else "ok", f"out of configured ranges: {range_hits}" if range_hits else "all inside")
 
+    # Hard (physical) limits: a value outside is impossible, so it is an error,
+    # usually a special code that leaked into arithmetic (99 days x 9999 min).
+    hard_hits, hard_detail = {}, {}
+    for col, bounds in (rules.get("hard_ranges") or {}).items():
+        if col not in df.columns:
+            hard_hits[col] = "column missing"
+            continue
+        lo, hi = bounds
+        s_ = pd.to_numeric(df[col], errors="coerce")
+        mask = (s_ < lo) | (s_ > hi)
+        bad = int(mask.sum())
+        if bad:
+            hard_hits[col] = bad
+            hard_detail[col] = {"min": float(s_.min()), "max": float(s_.max()), "bounds": [lo, hi]}
+    add("hard_ranges", "error" if hard_hits else "ok",
+        f"physically impossible values: {hard_hits}" if hard_hits else
+        f"all inside {len(rules.get('hard_ranges') or {})} physical limits",
+        hard_detail or None)
+
     numeric = df.select_dtypes(include=[np.number])
     outliers = {}
     k = float(rules.get("outlier_iqr", 3.0))
@@ -178,9 +198,12 @@ def audit(df: pd.DataFrame, rules: dict, metrics: dict | None = None) -> dict:
         if "events" in sample and target_events is not None:
             add("metrics_events", "ok" if int(sample["events"]) == target_events else "error",
                 f"metrics={sample['events']}, table={target_events}")
-        if duplicates is not None and "duplicates" in sample:
-            add("metrics_duplicates", "ok" if int(sample["duplicates"]) == duplicates else "error",
-                f"metrics={sample['duplicates']}, table={duplicates}")
+        # Compare like with like: the model table vs duplicates counted in the
+        # model sample (``duplicates`` in HAB-01 is the raw NHANES file).
+        dup_key = "duplicates_model" if "duplicates_model" in sample else "duplicates"
+        if duplicates is not None and dup_key in sample:
+            add("metrics_duplicates", "ok" if int(sample[dup_key]) == duplicates else "error",
+                f"metrics.{dup_key}={sample[dup_key]}, table={duplicates}")
 
     status = "error" if errors else "warning" if warnings else "ok"
     return {

@@ -8,7 +8,10 @@
     "notebook.ipynb",
     "*.md"
   ],
-  "ignore_files": ["review/claims.md", "review/parity.md"],
+  "ignore_files": [
+    "review/claims.md",
+    "review/parity.md"
+  ],
   "causal_patterns": [
     "вызыва(?:ет|ют|л|ла|ть|ющий|ющая)",
     "влия(?:ет|ют|л|ла|ть|ющий|ющая)",
@@ -26,48 +29,98 @@
     "\\baffects?\\b",
     "\\baffected\\b",
     "\\beffect of\\b",
-    "\\bimpact of\\b"
+    "\\bimpact of\\b",
+    "влияни(?:е|я|ю|ем|и)\\b",
+    "воздействи(?:е|я|ю|ем|и)\\b",
+    "\\bimpacts? on\\b"
   ],
   "negation_cues": [
-    "не ", "нет ", "нельзя", "неверно", "а не", "чем ",
-    "no ", "not ", "never ", "without ", "rather than", "instead of",
-    "does not", "do not", "did not", "is not", "are not", "cannot", "can't",
-    "no causal", "not causal", "не причин", "не является причин"
+    "не ",
+    "нет ",
+    "нельзя",
+    "неверно",
+    "а не",
+    "no ",
+    "not ",
+    "never ",
+    "without ",
+    "rather than",
+    "instead of",
+    "does not",
+    "do not",
+    "did not",
+    "is not",
+    "are not",
+    "cannot",
+    "can't",
+    "no causal",
+    "not causal",
+    "не причин",
+    "не является причин",
+    "без"
   ],
   "hypotheses": [
     {
       "id": "H1",
       "statement": "Питание даёт больший permutation-вклад, чем сон, стресс и активность; парная разность ΔAUC не включает 0.",
-      "expected": "not_confirmed",
-      "required_in": ["report/report.html"],
-      "priority": ["not_confirmed", "confirmed"],
+      "required_in": [
+        "report/report.html"
+      ],
+      "priority": [
+        "not_confirmed",
+        "confirmed"
+      ],
       "patterns": {
         "not_confirmed": "H1[^.!?]{0,160}не\\s+подтвержд",
         "confirmed": "H1[^.!?]{0,160}подтвержд"
+      },
+      "expected_from": {
+        "file": "out/metrics.json",
+        "path": "hypotheses.H1"
       }
     },
     {
       "id": "H2",
       "statement": "PHQ-9 положительно связан с ожирением: OR > 1 и CI не включает 1.",
-      "expected": "fragile",
-      "required_in": ["report/report.html"],
-      "allow_multiple": ["fragile", "confirmed"],
-      "priority": ["not_confirmed", "fragile", "confirmed"],
+      "required_in": [
+        "report/report.html"
+      ],
+      "allow_multiple": [
+        "fragile",
+        "confirmed"
+      ],
+      "priority": [
+        "not_confirmed",
+        "fragile",
+        "confirmed"
+      ],
       "patterns": {
         "not_confirmed": "H2[^.!?]{0,180}не\\s+подтвержд",
         "fragile": "H2[^.!?]{0,180}хрупк",
         "confirmed": "H2[^.!?]{0,180}подтвержд"
+      },
+      "expected_from": {
+        "file": "out/metrics.json",
+        "path": "hypotheses.H2"
       }
     },
     {
       "id": "H3",
       "statement": "Направление связи активности с ожирением воспроизводится в BRFSS и AI4FoodDB.",
-      "expected": "not_confirmed",
-      "required_in": ["report/report.html"],
-      "priority": ["not_confirmed", "confirmed"],
+      "required_in": [
+        "report/report.html"
+      ],
+      "priority": [
+        "not_confirmed",
+        "confirmed"
+      ],
       "patterns": {
         "not_confirmed": "H3[^.!?]{0,180}не\\s+подтвержд",
         "confirmed": "H3[^.!?]{0,180}подтвержд"
+      },
+      "expected_from": {
+        "file": "out/metrics.json",
+        "path": "hypotheses.H3"
       }
     }
   ]

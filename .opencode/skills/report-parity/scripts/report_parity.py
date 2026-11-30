@@ -24,14 +24,27 @@ def read_csv(path: Path) -> pd.DataFrame:
     return pd.read_csv(path, encoding="utf-8-sig")
 
 
-def resolve_value(root: Path, source: dict) -> Any:
+def git_show(root: Path, ref: str, rel: str) -> str:
+    """File content at a git ref (rel is relative to root, which is inside the repo)."""
+    import subprocess
+
+    top = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"],
+                         capture_output=True, text=True, check=True).stdout.strip()
+    repo_rel = (root / rel).resolve().relative_to(Path(top).resolve()).as_posix()
+    out = subprocess.run(["git", "-C", top, "show", f"{ref}:{repo_rel}"],
+                         capture_output=True, check=True)
+    return out.stdout.decode("utf-8-sig")
+
+
+def resolve_value(root: Path, source: dict, ref: str | None = None) -> Any:
+    """Value of a fact now (ref=None) or at a git ref (for stale detection)."""
     if "literal" in source:
         return source["literal"]
     path = root / source["file"]
-    if not path.exists():
+    if ref is None and not path.exists():
         raise FileNotFoundError(path)
     if "path" in source:
-        value: Any = read_json(path)
+        value: Any = json.loads(git_show(root, ref, source["file"])) if ref else read_json(path)
         for part in str(source["path"]).split("."):
             if isinstance(value, list):
                 value = value[int(part)]
@@ -39,7 +52,12 @@ def resolve_value(root: Path, source: dict) -> Any:
                 value = value[part]
         return value
     if "csv" in source or "column" in source:
-        df = read_csv(path)
+        if ref:
+            import io
+
+            df = pd.read_csv(io.StringIO(git_show(root, ref, source["file"])))
+        else:
+            df = read_csv(path)
         where = source.get("where") or {}
         for col, expected in where.items():
             df = df[df[col].astype(str) == str(expected)]
@@ -91,7 +109,8 @@ def notebook_text(text: str) -> str:
 
 def artifact_texts(root: Path, rel: str) -> str:
     path = root / rel
-    raw = path.read_text(encoding="utf-8", errors="replace")
+    # non-breaking / thin spaces in "4 082" behave like ordinary spaces
+    raw = re.sub("[  ]", " ", path.read_text(encoding="utf-8", errors="replace"))
     suffix = path.suffix.lower()
     if suffix in {".html", ".htm"}:
         # Do not scan raw HTML: embedded base64 images contain arbitrary
@@ -157,7 +176,9 @@ def main() -> int:
                 missing_in.append(rel)
                 continue
             text = artifact_texts(root, rel)
-            if any(v in text for v in variants):
+            # numeric boundaries: 0.654 must not be "found" inside 0.6541,
+            # nor 4082 inside 40820
+            if any(re.search(numeric_boundary_pattern(v), text) for v in variants):
                 found_in.append(rel)
             else:
                 missing_in.append(rel)
@@ -173,6 +194,46 @@ def main() -> int:
             "missing_in": missing_in,
             "gap": [] if status == "ok" else [f"missing in {missing_in}"],
         })
+
+    derived = []
+    stale_from = config.get("stale_from")
+    if stale_from:
+        ref = stale_from["git_ref"]
+        wanted = stale_from.get("facts", "all")
+        severity = stale_from.get("severity", "warning")
+        for fact in config.get("facts", []):
+            fid = fact.get("id")
+            if wanted != "all" and fid not in wanted:
+                continue
+            if "literal" in fact.get("source", {}):
+                continue
+            if not fact.get("context"):
+                # a bare old number (0.667, 1.090) recurs by coincidence; without the
+                # fact's own label next to it a hit would be noise
+                derived.append({"fact": fid, "status": "skipped", "reason": "fact has no context regex"})
+                continue
+            kind, dec = fact.get("kind", "float"), int(fact.get("decimals", 3))
+            try:
+                old = resolve_value(root, fact["source"], ref)
+                new = resolve_value(root, fact["source"])
+            except Exception as exc:  # noqa: BLE001 - fact absent at that ref
+                derived.append({"fact": fid, "status": "skipped", "reason": f"not resolvable at {ref}: {exc}"})
+                continue
+            old_v = format_variants(old, kind, dec, None)
+            new_v = set(format_variants(new, kind, dec, None))
+            # only the primary display precision, and only if it really changed
+            primary = [v for v in old_v[:2] if v not in new_v] if kind == "float" else [v for v in old_v if v not in new_v]
+            for v in primary:
+                config.setdefault("stale_values", []).append({
+                    "value": v,
+                    "reason": f"{fid} at {ref} (now {format_variants(new, kind, dec, None)[0]})",
+                    "files": fact.get("required_in") or None,
+                    "severity": severity,
+                    "context": fact["context"],
+                    "context_before": int(stale_from.get("context_chars", 60)),
+                })
+            derived.append({"fact": fid, "status": "derived" if primary else "unchanged",
+                            "old": old_v[0], "new": format_variants(new, kind, dec, None)[0]})
 
     for item in config.get("stale_values", []):
         if isinstance(item, str):
@@ -190,7 +251,11 @@ def main() -> int:
                 continue
             text = artifact_texts(root, rel)
             for match in rx.finditer(text):
-                window = text[max(0, match.start() - 120):match.end() + 120]
+                if item.get("context_before"):
+                    # derived stale values: the fact's label must sit just before the number
+                    window = text[max(0, match.start() - int(item["context_before"])):match.start()]
+                else:
+                    window = text[max(0, match.start() - 120):match.end() + 120]
                 if context_rx and not context_rx.search(window):
                     continue
                 stale_hits.append({
@@ -251,6 +316,7 @@ def main() -> int:
         },
         "facts": fact_results,
         "stale_hits": stale_hits,
+        "stale_from": derived,
         "guarded": guarded_results,
     }
     args.out.mkdir(parents=True, exist_ok=True)

@@ -1,9 +1,10 @@
 {
   "skill": "leakage-audit",
-  "generated_at": "2026-11-30T05:43:45+00:00",
+  "generated_at": "2026-11-30T06:15:44+00:00",
   "files": {
-    "dataset": "works\\w1-hab\\handover\\model_dataset.csv",
-    "test_set": "works\\w1-hab\\handover\\test_set.csv"
+    "dataset": "C:\\Users\\SHAIBAL\\Documents\\Default Project\\workspace\\works\\w1-hab\\handover\\model_dataset.csv",
+    "test_set": "C:\\Users\\SHAIBAL\\Documents\\Default Project\\workspace\\works\\w1-hab\\handover\\test_set.csv",
+    "model": "C:\\Users\\SHAIBAL\\Documents\\Default Project\\workspace\\works\\w1-hab\\handover\\model.joblib"
   },
   "summary": {
     "status": "ok",
@@ -77,6 +78,16 @@
       "evidence": "all test ids in dataset"
     },
     {
+      "id": "test_set_is_test_split",
+      "status": "ok",
+      "evidence": "test_set ids == dataset split=='test' ids"
+    },
+    {
+      "id": "test_rows_identical",
+      "status": "ok",
+      "evidence": "1021 rows identical on 19 columns"
+    },
+    {
       "id": "contract_n_train",
       "status": "ok",
       "evidence": "contract=3061, dataset=3061"
@@ -107,7 +118,8 @@
       "evidence": "model_dataset.csv: match",
       "detail": {
         "expected": "b8a66fddfbc573d85102283621e19cfa371b15cafbea9cdbf4226e5e5b140878",
-        "actual": "b8a66fddfbc573d85102283621e19cfa371b15cafbea9cdbf4226e5e5b140878"
+        "actual": "b8a66fddfbc573d85102283621e19cfa371b15cafbea9cdbf4226e5e5b140878",
+        "actual_lf": "b8a66fddfbc573d85102283621e19cfa371b15cafbea9cdbf4226e5e5b140878"
       }
     },
     {
@@ -116,7 +128,8 @@
       "evidence": "test_set.csv: match",
       "detail": {
         "expected": "6673d1402d59f16afc30d3bde5ec94edb0bae0b627b717282d9c7efe343d0766",
-        "actual": "6673d1402d59f16afc30d3bde5ec94edb0bae0b627b717282d9c7efe343d0766"
+        "actual": "6673d1402d59f16afc30d3bde5ec94edb0bae0b627b717282d9c7efe343d0766",
+        "actual_lf": "6673d1402d59f16afc30d3bde5ec94edb0bae0b627b717282d9c7efe343d0766"
       }
     },
     {
@@ -133,6 +146,11 @@
       "id": "duplicate_feature_rows",
       "status": "ok",
       "evidence": "none"
+    },
+    {
+      "id": "scaler_fit_0",
+      "status": "ok",
+      "evidence": "scaler mean_ == train means (13 columns)"
     }
   ]
 }

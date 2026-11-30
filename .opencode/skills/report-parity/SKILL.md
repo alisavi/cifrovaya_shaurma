@@ -1,7 +1,7 @@
 ---
 name: report-parity
 description: Checks that canonical numbers from metrics.json, factors.csv and the handover contract appear in every required report, README, notebook and handover file, and that configured stale values are gone. Writes review/parity.json + Markdown and fails on missing or stale numbers.
-version: 1
+version: 2
 ---
 
 # Report parity
@@ -20,6 +20,13 @@ previous run?**
   - `facts`: `id`, `source`, `kind`, `decimals`, `required_in`;
   - `stale_values`: `value`, optional `reason`, `files`, `context`;
   - `guarded`: optional regex `pattern`, `allowed` values, `files`.
+  - `stale_from` (optional): `{"git_ref": "0bb8813", "severity": "error",
+    "context_chars": 60}` — resolve every fact **at that git ref** and flag its
+    old value wherever it still appears **right after the fact's own label**
+    (`context` regex on the fact, e.g. `"PHQ"`, `"test[^0-9]{0,20}AUC"`).
+    Facts without `context` are skipped: a bare old number (0.667, 1.090)
+    recurs by coincidence. This replaces most of the hand-written
+    `stale_values` list after a rerun.
 
 Example: `examples/hab01_parity.json`.
 
@@ -39,11 +46,14 @@ at the configured precision and one extra decimal.
 
 1. Resolve every fact from JSON/CSV.
 2. Generate its display variants.
-3. Search every file in `required_in` for at least one variant.
+3. Search every file in `required_in` for at least one variant **with numeric
+   boundaries** (0.654 is not found inside 0.6541; 4082 not inside 40820).
+   Non-breaking and thin spaces count as spaces.
 4. Search for configured `stale_values`, using numeric boundaries so `1.09`
    does not match `1.092`.
-5. Optionally enforce `guarded` patterns against an allow-list.
-6. Write `parity.json` and `parity.md`; exit `1` on errors.
+5. If `stale_from` is set, derive stale values from the git ref (step 4 applies).
+6. Optionally enforce `guarded` patterns against an allow-list.
+7. Write `parity.json` and `parity.md`; exit `1` on errors.
 
 ## Hard errors
 
@@ -95,5 +105,13 @@ python -m unittest discover -s .opencode/skills/report-parity/tests
 - Ignoring a stale-number hit because “the new number is also present”.
 
 ## CHANGELOG
+
+- v2.1 (2026-11-30): `stale_from` — stale values derived from a git ref and
+  bound to each fact's label; first trial without labels gave 7/7 coincidental
+  hits, with labels 0 false hits and the old line in the test is caught.
+
+- v2 (2026-11-30): numeric boundaries for facts, not only stale values. Found by
+  probe; on HAB-01 it showed the notebook never displayed the block ΔAUC
+  (0.038 / 0.061 were matching unrelated numbers) — the notebook now shows it.
 
 - v1 (2026-11-30): extracted from the HAB-01 post-audit consistency pass.

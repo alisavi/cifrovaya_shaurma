@@ -445,7 +445,7 @@ li { margin:4px 0; }
   <h3>Сколько это стоит</h3>
   <ul>
     <li>По методике практикума: вручную ≈ <b>2 ч 10 мин</b>, агент ≈ <b>6 мин</b>, ≈ <b>6 тыс. токенов</b>.</li>
-    <li>Фактический прогон конвейера на этой машине: <b>4.3 мин</b> (включает 1000 bootstrap и 1000 permutation-повторов).</li>
+    <li>Фактический прогон конвейера на этой машине: <b>4.7 мин</b> (включает 1000 bootstrap и 1000 permutation-повторов).</li>
     <li>Вручную для этой работы: ~2–3 ч (оценка: выгрузка, чистка, проверка кода глазами).</li>
     <li>Токены агентской сессии: учитываются харнесом OpenCode, в отчёт автоматически не переносятся; фактические числа — в <code>review/llm_report_review.md</code>.</li>
   </ul>
@@ -536,11 +536,11 @@ li { margin:4px 0; }
   <p class="small">Отчёт прогнан через LLM-ревью 2026-11-25: исправлены экранирование символа «&lt;» в таблицах, дублирование permutation importance у категориальных уровней и формулировка ограничения по complete-case. Журнал — <code>review/llm_report_review.md</code>.</p>
   
         <h3>Результат checker</h3>
-        <p>Взвешенное соответствие рубрике: <b>1.00</b>.
-        Блокеров: <b>0</b>. Это техническая проверка,
+        <p>Взвешенное соответствие рубрике: <b>0.76</b>.
+        Блокеров: <b>2</b>. Это техническая проверка,
         не оценка за практику.</p>
         <table><thead><tr><th>Критерий</th><th>Статус</th><th>Вес</th></tr></thead>
-        <tbody><tr><td>passport</td><td>ok</td><td>0.12</td></tr><tr><td>structure</td><td>ok</td><td>0.06</td></tr><tr><td>features</td><td>ok</td><td>0.15</td></tr><tr><td>cleaning</td><td>ok</td><td>0.15</td></tr><tr><td>modeling</td><td>ok</td><td>0.20</td></tr><tr><td>factors</td><td>ok</td><td>0.15</td></tr><tr><td>report</td><td>ok</td><td>0.08</td></tr><tr><td>causality</td><td>ok</td><td>0.05</td></tr><tr><td>reproducibility</td><td>ok</td><td>0.04</td></tr></tbody></table>
+        <tbody><tr><td>passport</td><td>ok</td><td>0.12</td></tr><tr><td>structure</td><td>ok</td><td>0.06</td></tr><tr><td>features</td><td>ok</td><td>0.15</td></tr><tr><td>cleaning</td><td>partial</td><td>0.15</td></tr><tr><td>modeling</td><td>partial</td><td>0.20</td></tr><tr><td>factors</td><td>ok</td><td>0.15</td></tr><tr><td>report</td><td>partial</td><td>0.08</td></tr><tr><td>causality</td><td>partial</td><td>0.05</td></tr><tr><td>reproducibility</td><td>ok</td><td>0.04</td></tr></tbody></table>
         
   <p class="small muted">Оценку за практику ставит человек. Checker проверяет только соответствие рубрике.</p>
 </div>

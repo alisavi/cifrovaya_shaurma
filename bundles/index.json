@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "updated": "2026-11-30",
   "active": "education",
   "bundles": {
@@ -17,7 +17,7 @@
       "title": "Audit: проверки качества, утечек, формулировок и чисел",
       "description": "Четыре детерминированных skill для табличных данных, ML-handover и отчётов: data quality, leakage, claims и parity.",
       "file": "audit.bundle.json",
-      "version": 1,
+      "version": 2,
       "skills": [
         "data-quality-audit",
         "leakage-audit",
