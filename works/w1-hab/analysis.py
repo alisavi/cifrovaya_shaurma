@@ -2100,7 +2100,7 @@ def build_report(results, checker=None, runtime_seconds=None):
         return (
             "<tr>"
             f"<td>{esc(r['factor'])}</td><td>{esc(r['block'])}</td>"
-            f"<td>{r['or_per_sd']:.2f} ({r['ci_low']:.2f}–{r['ci_high']:.2f})</td>"
+            f"<td>{r['or_per_sd']:.3f} ({r['ci_low']:.3f}–{r['ci_high']:.3f})</td>"
             f"<td>{direct_ru.get(r['direction'], r['direction'])}</td>"
             f"<td>{strength_ru.get(r['strength'], r['strength'])}</td>"
             f"<td>{r['perm_importance']:.4f}</td>"
@@ -2216,8 +2216,8 @@ def build_report(results, checker=None, runtime_seconds=None):
     uw = primary["factors"].drop_duplicates("feature").set_index("feature")
     sw_rows = "\n".join(
         f"<tr><td>{esc(RAW_LABELS.get(f, (f,))[0])}</td>"
-        f"<td>{uw.loc[f, 'or_per_sd']:.2f} ({uw.loc[f, 'ci_low']:.2f}–{uw.loc[f, 'ci_high']:.2f})</td>"
-        f"<td>{sw['terms'][f]['or']:.2f} ({sw['terms'][f]['ci_low']:.2f}–{sw['terms'][f]['ci_high']:.2f})</td></tr>"
+        f"<td>{uw.loc[f, 'or_per_sd']:.3f} ({uw.loc[f, 'ci_low']:.3f}–{uw.loc[f, 'ci_high']:.3f})</td>"
+        f"<td>{sw['terms'][f]['or']:.3f} ({sw['terms'][f]['ci_low']:.3f}–{sw['terms'][f]['ci_high']:.3f})</td></tr>"
         for f in ["log_pota", "log_fiber", "log_prot", "log_kcal", "SLD012", "phq_mean", "log_mvpa", "sed"]
         if f in sw["terms"] and f in uw.index
     )
@@ -2303,12 +2303,12 @@ def build_report(results, checker=None, runtime_seconds=None):
             else "направление не определено: 95% CI включает 1"
         )
         stress_conclusion = (
-            f"слабая положительная ассоциация (OR {phq['or_per_sd']:.2f}, "
-            f"95% CI {phq['ci_low']:.2f}–{phq['ci_high']:.2f}); нижняя граница CI "
+            f"слабая положительная ассоциация (OR {phq['or_per_sd']:.3f}, "
+            f"95% CI {phq['ci_low']:.3f}–{phq['ci_high']:.3f}); нижняя граница CI "
             "близка к 1, поэтому вывод хрупкий"
             if phq["direction"] == "positive"
-            else f"точечная ассоциация (OR {phq['or_per_sd']:.2f}, "
-            f"95% CI {phq['ci_low']:.2f}–{phq['ci_high']:.2f}), но CI включает 1, "
+            else f"точечная ассоциация (OR {phq['or_per_sd']:.3f}, "
+            f"95% CI {phq['ci_low']:.3f}–{phq['ci_high']:.3f}), но CI включает 1, "
             "поэтому направление не определено"
         )
         ci_note = (
@@ -2322,8 +2322,8 @@ def build_report(results, checker=None, runtime_seconds=None):
             else "направление не определено"
         )
         stress_conclusion = (
-            f"ассоциация OR {phq['or_per_sd']:.2f} "
-            f"(95% CI {phq['ci_low']:.2f}–{phq['ci_high']:.2f})"
+            f"ассоциация OR {phq['or_per_sd']:.3f} "
+            f"(95% CI {phq['ci_low']:.3f}–{phq['ci_high']:.3f})"
         )
         ci_note = "полная таблица — <code>out/factors.csv</code>"
 
@@ -2431,10 +2431,10 @@ li {{ margin:4px 0; }}
   <h2>Коротко</h2>
   <ul>
     <li><b>Наибольшая точечная важность — {block_labels[top_block].lower()}</b>: {primary['blocks'][top_block][0]:.4f} ROC AUC (95% CI {primary['blocks'][top_block][1]:.4f}–{primary['blocks'][top_block][2]:.4f}). Интервалы питания, сна и активности пересекаются, поэтому ранг между ними не объявляем. Блок контроля (возраст, раса и др.) ещё сильнее и служит ориентиром.</li>
-    <li><b>Питание.</b> Калий как прокси овощей и фруктов: OR {pota['or_per_sd']:.2f} ({pota['ci_low']:.2f}–{pota['ci_high']:.2f}); жиры: OR {fat['or_per_sd']:.2f} ({fat['ci_low']:.2f}–{fat['ci_high']:.2f}); клетчатка: OR {fiber['or_per_sd']:.2f} ({fiber['ci_low']:.2f}–{fiber['ci_high']:.2f}).</li>
-    <li><b>Сон.</b> Диагноз нарушения сна: OR {sleep_dx['or_per_sd']:.2f} ({sleep_dx['ci_low']:.2f}–{sleep_dx['ci_high']:.2f}); длительность: OR {sleep_h['or_per_sd']:.2f} ({sleep_h['ci_low']:.2f}–{sleep_h['ci_high']:.2f}) — направление длительности не определено.</li>
-    <li><b>Стресс.</b> Прокси PHQ-9: OR {phq['or_per_sd']:.2f} ({phq['ci_low']:.2f}–{phq['ci_high']:.2f}) — {stress_phrase}; permutation-вклад блока неотличим от нуля.</li>
-    <li><b>Активность.</b> Сидячее время: OR {sed['or_per_sd']:.2f} ({sed['ci_low']:.2f}–{sed['ci_high']:.2f}); MVPA: OR {mvpa['or_per_sd']:.2f} ({mvpa['ci_low']:.2f}–{mvpa['ci_high']:.2f}) — неясно.</li>
+    <li><b>Питание.</b> Калий как прокси овощей и фруктов: OR {pota['or_per_sd']:.3f} ({pota['ci_low']:.3f}–{pota['ci_high']:.3f}); жиры: OR {fat['or_per_sd']:.3f} ({fat['ci_low']:.3f}–{fat['ci_high']:.3f}); клетчатка: OR {fiber['or_per_sd']:.3f} ({fiber['ci_low']:.3f}–{fiber['ci_high']:.3f}).</li>
+    <li><b>Сон.</b> Диагноз нарушения сна: OR {sleep_dx['or_per_sd']:.3f} ({sleep_dx['ci_low']:.3f}–{sleep_dx['ci_high']:.3f}); длительность: OR {sleep_h['or_per_sd']:.3f} ({sleep_h['ci_low']:.3f}–{sleep_h['ci_high']:.3f}) — направление длительности не определено.</li>
+    <li><b>Стресс.</b> Прокси PHQ-9: OR {phq['or_per_sd']:.3f} ({phq['ci_low']:.3f}–{phq['ci_high']:.3f}) — {stress_phrase}; permutation-вклад блока неотличим от нуля.</li>
+    <li><b>Активность.</b> Сидячее время: OR {sed['or_per_sd']:.3f} ({sed['ci_low']:.3f}–{sed['ci_high']:.3f}); MVPA: OR {mvpa['or_per_sd']:.3f} ({mvpa['ci_low']:.3f}–{mvpa['ci_high']:.3f}) — неясно.</li>
     <li>Модель умеренно лучше константы: AUC {primary['model']['roc_auc']:.3f} против 0.500; это описательная, а не прогностическая модель.</li>
     <li>Внешние массивы: в BRFSS высокий стресс OR {brfss['terms']['high_stress']['or']:.2f} ({brfss['terms']['high_stress']['ci_low']:.2f}–{brfss['terms']['high_stress']['ci_high']:.2f}), активность OR {brfss['terms']['active']['or']:.2f} ({brfss['terms']['active']['ci_low']:.2f}–{brfss['terms']['active']['ci_high']:.2f}); в AI4FoodDB связь стресса не определена (OR {ai4['terms']['stress_score']['or']:.2f}, CI включает 1).</li>
   </ul>
@@ -2742,7 +2742,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
         "<tr>"
         f"<td>{esc(r['factor'])}</td><td>{esc(r['block'])}</td>"
         f"<td>{r['coef_std']:.3f}</td>"
-        f"<td>{r['or_per_sd']:.2f} ({r['ci_low']:.2f}–{r['ci_high']:.2f})</td>"
+        f"<td>{r['or_per_sd']:.3f} ({r['ci_low']:.3f}–{r['ci_high']:.3f})</td>"
         f"<td>{phtml(r['p_value'])}</td>"
         f"<td>{direct_ru.get(r['direction'], r['direction'])}</td>"
         f"<td>{strength_ru.get(r['strength'], r['strength'])}</td>"
@@ -2829,8 +2829,8 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
     uw = primary["factors"].drop_duplicates("feature").set_index("feature")
     sw_rows = "\n".join(
         f"<tr><td>{esc(RAW_LABELS.get(f, (f,))[0])}</td>"
-        f"<td>{uw.loc[f, 'or_per_sd']:.2f} ({uw.loc[f, 'ci_low']:.2f}–{uw.loc[f, 'ci_high']:.2f})</td>"
-        f"<td>{sw['terms'][f]['or']:.2f} ({sw['terms'][f]['ci_low']:.2f}–{sw['terms'][f]['ci_high']:.2f})</td></tr>"
+        f"<td>{uw.loc[f, 'or_per_sd']:.3f} ({uw.loc[f, 'ci_low']:.3f}–{uw.loc[f, 'ci_high']:.3f})</td>"
+        f"<td>{sw['terms'][f]['or']:.3f} ({sw['terms'][f]['ci_low']:.3f}–{sw['terms'][f]['ci_high']:.3f})</td></tr>"
         for f in ["log_pota", "log_fiber", "log_prot", "log_kcal", "SLD012", "phq_mean", "log_mvpa", "sed"]
         if f in sw["terms"] and f in uw.index
     )
