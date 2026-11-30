@@ -1,0 +1,138 @@
+{
+  "skill": "leakage-audit",
+  "generated_at": "2026-11-30T05:36:30+00:00",
+  "files": {
+    "dataset": "works\\w1-hab\\handover\\model_dataset.csv",
+    "test_set": "works\\w1-hab\\handover\\test_set.csv"
+  },
+  "summary": {
+    "status": "ok",
+    "errors": 0,
+    "warnings": 0,
+    "rows": 4082,
+    "test_rows": 1021,
+    "features": 18,
+    "target": "obesity",
+    "id_column": "SEQN"
+  },
+  "checks": [
+    {
+      "id": "contract_target",
+      "status": "ok",
+      "evidence": "target='obesity'"
+    },
+    {
+      "id": "target_in_features",
+      "status": "ok",
+      "evidence": "'obesity' not in features"
+    },
+    {
+      "id": "id_in_features",
+      "status": "ok",
+      "evidence": "'SEQN' not in features"
+    },
+    {
+      "id": "features_present",
+      "status": "ok",
+      "evidence": "18 features present"
+    },
+    {
+      "id": "target_present",
+      "status": "ok",
+      "evidence": "'obesity' present"
+    },
+    {
+      "id": "target_missing",
+      "status": "ok",
+      "evidence": "0 missing"
+    },
+    {
+      "id": "target_constant",
+      "status": "ok",
+      "evidence": "2 unique"
+    },
+    {
+      "id": "duplicate_ids_dataset",
+      "status": "ok",
+      "evidence": "0 duplicates on 'SEQN'"
+    },
+    {
+      "id": "split_values",
+      "status": "ok",
+      "evidence": "train/test only"
+    },
+    {
+      "id": "train_test_overlap",
+      "status": "ok",
+      "evidence": "no shared ids"
+    },
+    {
+      "id": "duplicate_ids_test",
+      "status": "ok",
+      "evidence": "0 duplicates on 'SEQN'"
+    },
+    {
+      "id": "test_subset",
+      "status": "ok",
+      "evidence": "all test ids in dataset"
+    },
+    {
+      "id": "contract_n_train",
+      "status": "ok",
+      "evidence": "contract=3061, dataset=3061"
+    },
+    {
+      "id": "contract_n_test",
+      "status": "ok",
+      "evidence": "contract=1021, dataset=1021"
+    },
+    {
+      "id": "test_rows",
+      "status": "ok",
+      "evidence": "contract=1021, test_set=1021"
+    },
+    {
+      "id": "split_total",
+      "status": "ok",
+      "evidence": "contract=4082, dataset=4082"
+    },
+    {
+      "id": "contract_test_events",
+      "status": "ok",
+      "evidence": "contract=442, test_set=442"
+    },
+    {
+      "id": "hash_model_dataset",
+      "status": "ok",
+      "evidence": "model_dataset.csv: match",
+      "detail": {
+        "expected": "b8a66fddfbc573d85102283621e19cfa371b15cafbea9cdbf4226e5e5b140878",
+        "actual": "b8a66fddfbc573d85102283621e19cfa371b15cafbea9cdbf4226e5e5b140878"
+      }
+    },
+    {
+      "id": "hash_test_set",
+      "status": "ok",
+      "evidence": "test_set.csv: match",
+      "detail": {
+        "expected": "6673d1402d59f16afc30d3bde5ec94edb0bae0b627b717282d9c7efe343d0766",
+        "actual": "6673d1402d59f16afc30d3bde5ec94edb0bae0b627b717282d9c7efe343d0766"
+      }
+    },
+    {
+      "id": "univariate_auc",
+      "status": "ok",
+      "evidence": "none >= 0.95"
+    },
+    {
+      "id": "suspicious_feature_names",
+      "status": "ok",
+      "evidence": "none"
+    },
+    {
+      "id": "duplicate_feature_rows",
+      "status": "ok",
+      "evidence": "none"
+    }
+  ]
+}

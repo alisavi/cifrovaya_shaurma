@@ -1,0 +1,186 @@
+{
+  "skill": "data-quality-audit",
+  "generated_at": "2026-11-30T05:36:28+00:00",
+  "rows": 4082,
+  "n_columns": 21,
+  "summary": {
+    "status": "warning",
+    "errors": 0,
+    "warnings": 1
+  },
+  "checks": [
+    {
+      "id": "shape",
+      "status": "ok",
+      "evidence": "rows=4082, columns=21"
+    },
+    {
+      "id": "required_columns",
+      "status": "ok",
+      "evidence": "all present"
+    },
+    {
+      "id": "duplicate_id",
+      "status": "ok",
+      "evidence": "0 duplicates"
+    },
+    {
+      "id": "target_missing",
+      "status": "ok",
+      "evidence": "0 missing"
+    },
+    {
+      "id": "target_constant",
+      "status": "ok",
+      "evidence": "2 unique"
+    },
+    {
+      "id": "target_balance",
+      "status": "ok",
+      "evidence": "{\"0.0\": 2313, \"1.0\": 1769}"
+    },
+    {
+      "id": "missingness",
+      "status": "ok",
+      "evidence": "none over threshold"
+    },
+    {
+      "id": "missing_codes",
+      "status": "ok",
+      "evidence": "none"
+    },
+    {
+      "id": "ranges",
+      "status": "ok",
+      "evidence": "all inside"
+    },
+    {
+      "id": "iqr_outliers",
+      "status": "warning",
+      "evidence": "45 points beyond 3.0×IQR"
+    },
+    {
+      "id": "metrics_n_model",
+      "status": "ok",
+      "evidence": "metrics=4082, table=4082"
+    },
+    {
+      "id": "metrics_events",
+      "status": "ok",
+      "evidence": "metrics=1769, table=1769"
+    },
+    {
+      "id": "metrics_duplicates",
+      "status": "ok",
+      "evidence": "metrics=0, table=0"
+    }
+  ],
+  "missing_pct": {},
+  "column_stats": {
+    "SEQN": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 4082
+    },
+    "log_kcal": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 2355
+    },
+    "log_prot": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 3585
+    },
+    "log_fat": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 3630
+    },
+    "log_carb": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 3878
+    },
+    "log_fiber": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 673
+    },
+    "log_pota": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 2579
+    },
+    "log_water": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 4069
+    },
+    "SLD012": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 23
+    },
+    "SLQ120": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 5
+    },
+    "SLQ050": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 2
+    },
+    "phq_mean": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 31
+    },
+    "log_mvpa": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 395
+    },
+    "sed": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 48
+    },
+    "RIDAGEYR": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 60
+    },
+    "RIAGENDR": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 2
+    },
+    "RIDRETH1": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 5
+    },
+    "DMDEDUC2": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 5
+    },
+    "SMQ020": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 2
+    },
+    "obesity": {
+      "dtype": "float64",
+      "missing": 0,
+      "unique": 2
+    },
+    "split": {
+      "dtype": "object",
+      "missing": 0,
+      "unique": 2
+    }
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "skill": "claims-guard",
+  "generated_at": "2026-11-30T05:37:05+00:00",
+  "root": "works\\w1-hab",
+  "summary": {
+    "status": "ok",
+    "errors": 0,
+    "warnings": 0,
+    "files_scanned": 13,
+    "causal_claims": 0,
+    "negated_mentions": 1,
+    "hypotheses_checked": 3
+  },
+  "causal_claims": [],
+  "negated_mentions": [
+    {
+      "file": "notebook.ipynb",
+      "sentence": "Кластерный анализ: когорты привычек Кластеры отвечают на вопрос «какие сочетания привычек встречаются вместе», а не «что вызывает ожирение».",
+      "match": "вызывает",
+      "pattern": "вызыва(?:ет|ют|л|ла|ть|ющий|ющая)"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "expected": "not_confirmed",
+      "found": "not_confirmed",
+      "status": "ok",
+      "gap": [],
+      "evidence": [
+        {
+          "file": "notebook.ipynb",
+          "sentence": "**Проверка гипотез.** H1 не подтверждена: парная разность ΔAUC (питание − сон, питание − активность) включает 0.",
+          "verdict": "not_confirmed"
+        },
+        {
+          "file": "README.md",
+          "sentence": "Точечно лидирует питание, но парная разность со сном и активностью включает 0 — **H1 не подтверждена**, ранг между блоками не объявляется.",
+          "verdict": "not_confirmed"
+        },
+        {
+          "file": "report/report.html",
+          "sentence": "Проверка гипотез H1 — не подтверждена.",
+          "verdict": "not_confirmed"
+        },
+        {
+          "file": "report/report_engineer.html",
+          "sentence": "H1 не подтверждена: разность с «сон, активность» включает 0.",
+          "verdict": "not_confirmed"
+        },
+        {
+          "file": "review/llm_report_review.md",
+          "sentence": "Гипотезы H1–H3 явно проверены: H1 не подтверждена, H2 формально подтверждена, но хрупкая (OR 1,092",
+          "verdict": "not_confirmed"
+        },
+        {
+          "file": "review/llm_report_review.md",
+          "sentence": "Новые основные числа: n = 4 082, test AUC 0,654 (0,620–0,684), H1 не подтверждена, H2 формально подтверждена (OR 1,092",
+          "verdict": "not_confirmed"
+        }
+      ]
+    },
+    {
+      "id": "H2",
+      "expected": "fragile",
+      "found": "fragile",
+      "status": "ok",
+      "gap": [],
+      "evidence": [
+        {
+          "file": "notebook.ipynb",
+          "sentence": "H2 формально подтверждена, но хрупко: OR PHQ-9 1,092 (1,004–1,199) — нижняя граница почти 1.",
+          "verdict": "fragile"
+        },
+        {
+          "file": "README.md",
+          "sentence": "- Стресс (PHQ-9): OR 1,092 (1,004–1,199) в NHANES — **H2 формально подтверждена, но хрупко**: нижняя граница почти 1, permutation-вклад блока неотличим от нуля",
+          "verdict": "fragile"
+        },
+        {
+          "file": "report/report.html",
+          "sentence": "H2 — формально подтверждена, но хрупко.",
+          "verdict": "fragile"
+        },
+        {
+          "file": "report/report_engineer.html",
+          "sentence": "Стресс-прокси (PHQ-9): H2 формально подтверждена: OR PHQ-9 1.092 (1.004–1.199), граница близка к 1.",
+          "verdict": "confirmed"
+        },
+        {
+          "file": "report/report_engineer.html",
+          "sentence": "H2 формально подтверждена: OR PHQ-9 1.092 (1.004–1.199), граница близка к 1.",
+          "verdict": "confirmed"
+        },
+        {
+          "file": "review/llm_report_review.md",
+          "sentence": "Гипотезы H1–H3 явно проверены: H1 не подтверждена, H2 формально подтверждена, но хрупкая (OR 1,092",
+          "verdict": "fragile"
+        },
+        {
+          "file": "review/llm_report_review.md",
+          "sentence": "Новые основные числа: n = 4 082, test AUC 0,654 (0,620–0,684), H1 не подтверждена, H2 формально подтверждена (OR 1,092",
+          "verdict": "confirmed"
+        }
+      ]
+    },
+    {
+      "id": "H3",
+      "expected": "not_confirmed",
+      "found": "not_confirmed",
+      "status": "ok",
+      "gap": [],
+      "evidence": [
+        {
+          "file": "notebook.ipynb",
+          "sentence": "H3 не подтверждена: CI исключает 1 только в BRFSS (OR 0,55)",
+          "verdict": "not_confirmed"
+        },
+        {
+          "file": "README.md",
+          "sentence": "CI исключает 1 только в BRFSS (0,55) — **H3 не подтверждена**.",
+          "verdict": "not_confirmed"
+        },
+        {
+          "file": "report/report.html",
+          "sentence": "H3 — не подтверждена.",
+          "verdict": "not_confirmed"
+        },
+        {
+          "file": "report/report_engineer.html",
+          "sentence": "H3 не подтверждена: CI исключает 1 только в BRFSS.",
+          "verdict": "not_confirmed"
+        },
+        {
+          "file": "review/llm_report_review.md",
+          "sentence": "Гипотезы H1–H3 явно проверены: H1 не подтверждена, H2 формально подтверждена, но хрупкая (OR 1,092",
+          "verdict": "not_confirmed"
+        },
+        {
+          "file": "review/llm_report_review.md",
+          "sentence": "1,004–1,199), H3 не подтверждена",
+          "verdict": "not_confirmed"
+        },
+        {
+          "file": "review/llm_report_review.md",
+          "sentence": "1,004–1,199), H3 не подтверждена.",
+          "verdict": "not_confirmed"
+        }
+      ]
+    }
+  ]
+}

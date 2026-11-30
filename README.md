@@ -107,6 +107,21 @@ python ../../shared/checker.py
   [`.opencode/skills/executor/SKILL.md`](.opencode/skills/executor/SKILL.md),
   [`.opencode/skills/checker/SKILL.md`](.opencode/skills/checker/SKILL.md).
 
+## Audit-скиллы
+
+Четыре переносимых skill с детерминированными скриптами и тестами. Они только
+проверяют и пишут отчёт, ничего не заполняют и не удаляют.
+
+| Skill | Что проверяет | Выход |
+|---|---|---|
+| [`data-quality-audit`](.opencode/skills/data-quality-audit/SKILL.md) | схема, ID, target, коды пропусков, диапазоны, выбросы, n и сверка с `metrics.json` | `review/data_quality.json` |
+| [`leakage-audit`](.opencode/skills/leakage-audit/SKILL.md) | target/ID в признаках, train/test overlap, хеши и split контракта, сильные одиночные признаки | `review/leakage.json` |
+| [`claims-guard`](.opencode/skills/claims-guard/SKILL.md) | причинные формулировки и единый verdict для H1/H2/H3 | `review/claims.json` |
+| [`report-parity`](.opencode/skills/report-parity/SKILL.md) | канонические числа из `metrics.json`/`factors.csv` во всех отчётах и stale-значения | `review/parity.json` |
+
+Бандл: [`bundles/audit.bundle.json`](bundles/audit.bundle.json). Запуск и
+примеры конфигов — в `SKILL.md` каждого скилла.
+
 ## Ограничения
 
 - Наблюдательные данные: конфаундеры и обратная причинность не исключены.

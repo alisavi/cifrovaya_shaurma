@@ -1,0 +1,297 @@
+{
+  "skill": "report-parity",
+  "generated_at": "2026-11-30T05:36:32+00:00",
+  "root": ".",
+  "summary": {
+    "status": "ok",
+    "errors": 0,
+    "warnings": 0,
+    "facts": 15,
+    "artifacts": 6,
+    "stale_hits": 0,
+    "guarded": 0
+  },
+  "facts": [
+    {
+      "id": "n_model",
+      "status": "ok",
+      "expected": 4082,
+      "variants": [
+        "4082",
+        "4,082",
+        "4 082"
+      ],
+      "found_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md",
+        "works/w1-hab/notebook.ipynb"
+      ],
+      "missing_in": [],
+      "gap": []
+    },
+    {
+      "id": "events",
+      "status": "ok",
+      "expected": 1769,
+      "variants": [
+        "1769",
+        "1,769",
+        "1 769"
+      ],
+      "found_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md"
+      ],
+      "missing_in": [],
+      "gap": []
+    },
+    {
+      "id": "test_auc",
+      "status": "ok",
+      "expected": 0.6542603490180449,
+      "variants": [
+        "0.654",
+        "0,654",
+        "0.6543",
+        "0,6543"
+      ],
+      "found_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md",
+        "works/w1-hab/notebook.ipynb"
+      ],
+      "missing_in": [],
+      "gap": []
+    },
+    {
+      "id": "auc_ci_low",
+      "status": "ok",
+      "expected": 0.6198564133299516,
+      "variants": [
+        "0.620",
+        "0,620",
+        "0.6199",
+        "0,6199"
+      ],
+      "found_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md"
+      ],
+      "missing_in": [],
+      "gap": []
+    },
+    {
+      "id": "auc_ci_high",
+      "status": "ok",
+      "expected": 0.6840311643228838,
+      "variants": [
+        "0.684",
+        "0,684",
+        "0.6840",
+        "0,6840"
+      ],
+      "found_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md"
+      ],
+      "missing_in": [],
+      "gap": []
+    },
+    {
+      "id": "cv_auc",
+      "status": "ok",
+      "expected": 0.674926337238646,
+      "variants": [
+        "0.675",
+        "0,675",
+        "0.6749",
+        "0,6749"
+      ],
+      "found_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md"
+      ],
+      "missing_in": [],
+      "gap": []
+    },
+    {
+      "id": "n_train",
+      "status": "ok",
+      "expected": 3061,
+      "variants": [
+        "3061",
+        "3,061",
+        "3 061"
+      ],
+      "found_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "works/w1-hab/README.md",
+        "works/w1-hab/handover/README.md"
+      ],
+      "missing_in": [],
+      "gap": []
+    },
+    {
+      "id": "n_test",
+      "status": "ok",
+      "expected": 1021,
+      "variants": [
+        "1021",
+        "1,021",
+        "1 021"
+      ],
+      "found_in": [
+        "works/w1-hab/handover/README.md"
+      ],
+      "missing_in": [],
+      "gap": []
+    },
+    {
+      "id": "test_events",
+      "status": "ok",
+      "expected": 442,
+      "variants": [
+        "442",
+        "442",
+        "442"
+      ],
+      "found_in": [
+        "works/w1-hab/handover/README.md"
+      ],
+      "missing_in": [],
+      "gap": []
+    },
+    {
+      "id": "phq_or",
+      "status": "ok",
+      "expected": 1.092197966,
+      "variants": [
+        "1.092",
+        "1,092",
+        "1.0922",
+        "1,0922"
+      ],
+      "found_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md",
+        "works/w1-hab/notebook.ipynb"
+      ],
+      "missing_in": [],
+      "gap": []
+    },
+    {
+      "id": "phq_ci_low",
+      "status": "ok",
+      "expected": 1.003575509,
+      "variants": [
+        "1.004",
+        "1,004",
+        "1.0036",
+        "1,0036"
+      ],
+      "found_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md",
+        "works/w1-hab/notebook.ipynb"
+      ],
+      "missing_in": [],
+      "gap": []
+    },
+    {
+      "id": "phq_ci_high",
+      "status": "ok",
+      "expected": 1.198863538,
+      "variants": [
+        "1.199",
+        "1,199",
+        "1.1989",
+        "1,1989"
+      ],
+      "found_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md",
+        "works/w1-hab/notebook.ipynb"
+      ],
+      "missing_in": [],
+      "gap": []
+    },
+    {
+      "id": "nutrition_delta_auc",
+      "status": "ok",
+      "expected": 0.03770422557225363,
+      "variants": [
+        "0.038",
+        "0,038",
+        "0.0377",
+        "0,0377"
+      ],
+      "found_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md",
+        "works/w1-hab/notebook.ipynb"
+      ],
+      "missing_in": [],
+      "gap": []
+    },
+    {
+      "id": "nutrition_ci_low",
+      "status": "ok",
+      "expected": 0.013352449153858081,
+      "variants": [
+        "0.013",
+        "0,013",
+        "0.0134",
+        "0,0134"
+      ],
+      "found_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md"
+      ],
+      "missing_in": [],
+      "gap": []
+    },
+    {
+      "id": "nutrition_ci_high",
+      "status": "ok",
+      "expected": 0.060927352906653465,
+      "variants": [
+        "0.061",
+        "0,061",
+        "0.0609",
+        "0,0609"
+      ],
+      "found_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md",
+        "works/w1-hab/notebook.ipynb"
+      ],
+      "missing_in": [],
+      "gap": []
+    }
+  ],
+  "stale_hits": [],
+  "guarded": []
+}

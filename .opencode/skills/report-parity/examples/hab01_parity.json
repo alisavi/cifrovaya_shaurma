@@ -1,0 +1,204 @@
+{
+  "facts": [
+    {
+      "id": "n_model",
+      "source": {"file": "works/w1-hab/out/metrics.json", "path": "sample.n_model"},
+      "kind": "int",
+      "required_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md",
+        "works/w1-hab/notebook.ipynb"
+      ]
+    },
+    {
+      "id": "events",
+      "source": {"file": "works/w1-hab/out/metrics.json", "path": "sample.events"},
+      "kind": "int",
+      "required_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md"
+      ]
+    },
+    {
+      "id": "test_auc",
+      "source": {"file": "works/w1-hab/out/metrics.json", "path": "model.logistic.roc_auc"},
+      "kind": "float",
+      "decimals": 3,
+      "required_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md",
+        "works/w1-hab/notebook.ipynb"
+      ]
+    },
+    {
+      "id": "auc_ci_low",
+      "source": {"file": "works/w1-hab/out/metrics.json", "path": "model.logistic.auc_ci.0"},
+      "kind": "float",
+      "decimals": 3,
+      "required_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md"
+      ]
+    },
+    {
+      "id": "auc_ci_high",
+      "source": {"file": "works/w1-hab/out/metrics.json", "path": "model.logistic.auc_ci.1"},
+      "kind": "float",
+      "decimals": 3,
+      "required_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md"
+      ]
+    },
+    {
+      "id": "cv_auc",
+      "source": {"file": "works/w1-hab/out/metrics.json", "path": "model.cv_mean"},
+      "kind": "float",
+      "decimals": 3,
+      "required_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md"
+      ]
+    },
+    {
+      "id": "n_train",
+      "source": {"file": "works/w1-hab/out/metrics.json", "path": "split.n_train"},
+      "kind": "int",
+      "required_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "works/w1-hab/README.md",
+        "works/w1-hab/handover/README.md"
+      ]
+    },
+    {
+      "id": "n_test",
+      "source": {"file": "works/w1-hab/out/metrics.json", "path": "split.n_test"},
+      "kind": "int",
+      "required_in": ["works/w1-hab/handover/README.md"]
+    },
+    {
+      "id": "test_events",
+      "source": {"file": "works/w1-hab/out/metrics.json", "path": "split.test_events"},
+      "kind": "int",
+      "required_in": ["works/w1-hab/handover/README.md"]
+    },
+    {
+      "id": "phq_or",
+      "source": {
+        "file": "works/w1-hab/out/factors.csv",
+        "where": {"feature": "phq_mean"},
+        "column": "or_per_sd"
+      },
+      "kind": "float",
+      "decimals": 3,
+      "required_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md",
+        "works/w1-hab/notebook.ipynb"
+      ]
+    },
+    {
+      "id": "phq_ci_low",
+      "source": {
+        "file": "works/w1-hab/out/factors.csv",
+        "where": {"feature": "phq_mean"},
+        "column": "ci_low"
+      },
+      "kind": "float",
+      "decimals": 3,
+      "required_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md",
+        "works/w1-hab/notebook.ipynb"
+      ]
+    },
+    {
+      "id": "phq_ci_high",
+      "source": {
+        "file": "works/w1-hab/out/factors.csv",
+        "where": {"feature": "phq_mean"},
+        "column": "ci_high"
+      },
+      "kind": "float",
+      "decimals": 3,
+      "required_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md",
+        "works/w1-hab/notebook.ipynb"
+      ]
+    },
+    {
+      "id": "nutrition_delta_auc",
+      "source": {"file": "works/w1-hab/out/metrics.json", "path": "blocks.0.importance"},
+      "kind": "float",
+      "decimals": 3,
+      "required_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md",
+        "works/w1-hab/notebook.ipynb"
+      ]
+    },
+    {
+      "id": "nutrition_ci_low",
+      "source": {"file": "works/w1-hab/out/metrics.json", "path": "blocks.0.ci_low"},
+      "kind": "float",
+      "decimals": 3,
+      "required_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md"
+      ]
+    },
+    {
+      "id": "nutrition_ci_high",
+      "source": {"file": "works/w1-hab/out/metrics.json", "path": "blocks.0.ci_high"},
+      "kind": "float",
+      "decimals": 3,
+      "required_in": [
+        "works/w1-hab/report/report.html",
+        "works/w1-hab/report/report_engineer.html",
+        "README.md",
+        "works/w1-hab/README.md",
+        "works/w1-hab/notebook.ipynb"
+      ]
+    }
+  ],
+  "stale_values": [
+    {"value": "3 984", "reason": "old model n (before audit)"},
+    {"value": "3984", "reason": "old model n (before audit)"},
+    {"value": "0,667", "reason": "old test AUC (before audit)", "context": "test AUC|AUC на тесте"},
+    {"value": "0.667", "reason": "old test AUC (before audit)", "context": "test AUC|AUC на тесте"},
+    {"value": "4 120", "reason": "old cleaned-sample n"},
+    {"value": "4120", "reason": "old cleaned-sample n"},
+    {"value": "3 989", "reason": "old PCA n"},
+    {"value": "3989", "reason": "old PCA n"},
+    {"value": "42 ячейки", "reason": "old notebook cell count"},
+    {"value": "42 ячеек", "reason": "old notebook cell count"},
+    {"value": "1,09 (1,00–1,20)", "reason": "H2 rounded to 2 decimals"},
+    {"value": "1.09 (1.00–1.20)", "reason": "H2 rounded to 2 decimals"},
+    {"value": "1,09, 95% CI 1,00–1,20", "reason": "H2 rounded to 2 decimals"},
+    {"value": "1.09, 95% CI 1.00–1.20", "reason": "H2 rounded to 2 decimals"},
+    {"value": "1,004–1,20", "reason": "old H2 CI display"},
+    {"value": "1.004–1.20", "reason": "old H2 CI display"}
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "id": "audit",
+  "title": "Audit: проверки качества, утечек, формулировок и чисел",
+  "version": 1,
+  "status": "active",
+  "skills": [
+    {
+      "id": "data-quality-audit",
+      "path": ".opencode/skills/data-quality-audit/SKILL.md",
+      "required": true,
+      "purpose": "Схема, ID, target, коды пропусков, диапазоны, выбросы, n и сверка с metrics.json."
+    },
+    {
+      "id": "leakage-audit",
+      "path": ".opencode/skills/leakage-audit/SKILL.md",
+      "required": true,
+      "purpose": "Target/ID в признаках, пересечение train/test, хеши и split контракта, подозрительно сильные признаки."
+    },
+    {
+      "id": "claims-guard",
+      "path": ".opencode/skills/claims-guard/SKILL.md",
+      "required": true,
+      "purpose": "Причинные формулировки и единый verdict для H1/H2/H3."
+    },
+    {
+      "id": "report-parity",
+      "path": ".opencode/skills/report-parity/SKILL.md",
+      "required": true,
+      "purpose": "Канонические числа из metrics/factors во всех отчётах, README, notebook и handover; поиск stale-значений."
+    }
+  ],
+  "dependencies": [],
+  "inputs": {
+    "workspace": "works/w1-hab",
+    "dataset": "works/w1-hab/handover/model_dataset.csv",
+    "test_set": "works/w1-hab/handover/test_set.csv",
+    "contract": "works/w1-hab/handover/contract.json",
+    "metrics": "works/w1-hab/out/metrics.json",
+    "factors": "works/w1-hab/out/factors.csv"
+  },
+  "outputs": [
+    "review/data_quality.json",
+    "review/data_quality.md",
+    "review/leakage.json",
+    "review/leakage.md",
+    "review/claims.json",
+    "review/claims.md",
+    "review/parity.json",
+    "review/parity.md"
+  ],
+  "rules": [
+    "Audit skills only report; they do not impute, delete rows, rewrite reports or assign a grade.",
+    "Hard errors block submission; warnings need a recorded human decision.",
+    "Every check must include evidence and a machine-readable status.",
+    "Config paths are repository-relative; numbers come from metrics.json/factors.csv, not from prose."
+  ]
+}

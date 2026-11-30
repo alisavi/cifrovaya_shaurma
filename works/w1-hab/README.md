@@ -172,6 +172,31 @@ python -m unittest discover -s tests -v   # PCA, meta, clusters, cache, AUC CI
 полной выборке — только чувствительность; расхождение разобрано в
 `MLB_SUMMARY.md`.
 
+## Audit-проверки
+
+Четыре независимых skill лежат в `.opencode/skills/`; они пишут отчёты в
+`review/` и не меняют данные или текст работы.
+
+```bash
+python ../../.opencode/skills/data-quality-audit/scripts/data_quality_audit.py \
+  --input handover/model_dataset.csv \
+  --rules ../../.opencode/skills/data-quality-audit/examples/hab01_model_rules.json \
+  --metrics out/metrics.json --out review
+
+python ../../.opencode/skills/leakage-audit/scripts/leakage_audit.py \
+  --contract handover/contract.json --out review
+
+python ../../.opencode/skills/claims-guard/scripts/claims_guard.py \
+  --root . \
+  --config ../../.opencode/skills/claims-guard/examples/hab01_claims.json \
+  --out review
+
+python ../../.opencode/skills/report-parity/scripts/report_parity.py \
+  --root ../.. \
+  --config ../../.opencode/skills/report-parity/examples/hab01_parity.json \
+  --out review
+```
+
 ## Структура
 
 ```

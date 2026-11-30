@@ -1,0 +1,23 @@
+{
+  "id_column": "SEQN",
+  "target": "obesity",
+  "required_columns": ["SEQN", "obesity"],
+  "missing_codes": [7, 9, 77, 99, 777, 999, 7777, 9999],
+  "code_columns": {
+    "SLQ120": [7, 9, 77, 99],
+    "SLQ050": [7, 9],
+    "phq_mean": [7, 9, 77, 99],
+    "DMDEDUC2": [7, 9],
+    "SMQ020": [7, 9]
+  },
+  "ranges": {
+    "SLD012": [0, 16],
+    "SLQ120": [0, 4],
+    "phq_mean": [0, 3],
+    "sed": [0, 1440],
+    "RIDAGEYR": [20, 79],
+    "obesity": [0, 1]
+  },
+  "max_missing_pct": 40.0,
+  "outlier_iqr": 3.0
+}
