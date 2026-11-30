@@ -81,16 +81,16 @@ fig.savefig(OUT / "cluster_obesity_slide.png", dpi=220, bbox_inches="tight")
 plt.close(fig)
 
 fig, ax = plt.subplots(figsize=(7.6, 1.35))
-compact = [r for r in rows if r["dataset"] != "Fixed"]
+compact = rows
 for i, r in enumerate(compact):
-    color = "#2f6f4e" if r["dataset"] == "Random" else "#3b7ea1"
+    color = "#2f6f4e" if r["dataset"] in {"Fixed", "Random"} else "#3b7ea1"
     ax.errorbar(
         r["r"], i,
         xerr=[[r["r"] - r["ci_low"]], [r["ci_high"] - r["r"]]],
         fmt="o", color=color, ecolor="#7f8c8d", capsize=2,
     )
 ax.axvline(0, color="#b03a2e", ls="--", lw=0.8)
-ax.set_yticks(range(len(compact)), [r["dataset"] for r in compact], fontsize=7)
+ax.set_yticks(range(len(compact)), [r["dataset"] for r in compact], fontsize=6.5)
 ax.set_xlabel("Spearman r (95% CI)", fontsize=7)
 ax.tick_params(axis="x", labelsize=7)
 ax.grid(axis="x", alpha=0.2)
