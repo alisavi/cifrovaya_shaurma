@@ -123,26 +123,37 @@ fig.savefig(OUT / "model_auc_slide.png", dpi=220, bbox_inches="tight")
 plt.close(fig)
 print("saved", OUT / "model_auc_slide.png")
 
-# ---- habit-only block chart for slide 7 -------------------------------------
+# ---- habit-only dot-and-whisker chart for slide 7 ----------------------------
 blocks = [b for b in M["blocks"] if b["block"] != "контроль"]
 order = sorted(blocks, key=lambda b: b["importance"], reverse=True)
 labels_b = [b["block"].capitalize() for b in order]
-vals_b = [b["importance"] for b in order]
-lo_b = [b["importance"] - b["ci_low"] for b in order]
-hi_b = [b["ci_high"] - b["importance"] for b in order]
 colors_b = ["#2f6f4e", "#3b7ea1", "#b07a2a", "#7a4f9a"]
-fig, ax = plt.subplots(figsize=(6.8, 3.5))
-y = np.arange(len(labels_b))
-ax.barh(y, vals_b, color=colors_b[: len(labels_b)], height=0.58, zorder=2)
-ax.errorbar(vals_b, y, xerr=[lo_b, hi_b], fmt="o", color="#1f1f1f",
-            ecolor="#1f1f1f", capsize=4, ms=4, lw=1, zorder=3)
-ax.set_yticks(y, labels_b, fontsize=9)
+fig, ax = plt.subplots(figsize=(6.8, 3.25))
+y = np.arange(len(order))
+for i, b in enumerate(order):
+    color = colors_b[i % len(colors_b)]
+    ax.hlines(i, b["ci_low"], b["ci_high"], color=color, lw=3.2, alpha=0.55,
+              zorder=2, capstyle="round")
+    ax.scatter(b["importance"], i, s=95, color=color, edgecolor="white",
+               linewidth=1.1, zorder=3)
+    ax.text(
+        0.064, i,
+        f"{b['importance']:.3f}  ({b['ci_low']:.3f}–{b['ci_high']:.3f})",
+        va="center", fontsize=8, color="#222",
+    )
+
+ax.axvline(0, color="#333", lw=1)
+ax.set_yticks(y, labels_b, fontsize=10)
 ax.invert_yaxis()
-ax.axvline(0, color="#333", lw=0.8)
-ax.set_xlabel("Падение ROC AUC при перемешивании блока", fontsize=9)
-ax.set_title("Δ ROC AUC четырёх привычек (95% CI)", fontsize=11)
-ax.grid(axis="x", alpha=0.2)
-fig.text(0.01, 0.01, "Контроль (0.061) не показан: это ориентир, не привычка",
+ax.set_xlim(-0.006, 0.088)
+ax.set_ylim(3.55, -0.75)
+ax.set_xlabel("Δ ROC AUC (95% CI): 0 = блок не даёт вклада", fontsize=9)
+ax.set_title("Вклад четырёх блоков привычек", fontsize=12)
+ax.text(0.064, -0.62, "ΔAUC (95% CI)", fontsize=7.5, color="#666")
+ax.grid(axis="x", alpha=0.18)
+for side in ["top", "right"]:
+    ax.spines[side].set_visible(False)
+fig.text(0.01, 0.01, "Контроль (0.061) не показан: это ориентир, не привычка.  test n = 996",
          fontsize=7, color="#555")
 fig.tight_layout(rect=(0, 0.04, 1, 1))
 fig.savefig(OUT / "blocks_importance_slide.png", dpi=220, bbox_inches="tight")
