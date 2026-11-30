@@ -1214,8 +1214,8 @@ NHANES (2017–2018 vs 2021–2023 в корневом паспорте) — и�
 - χ² и Cramér's V: категориальные контроли против ожирения.
 - PCA: scree, накопленная дисперсия, нагрузки; гармонизация массивов;
   мета-анализ Fisher-z для связи «активность–ИМТ».
-- p-значения не корректированы на множественные сравнения; это разведочный
-  анализ, а не подтверждающая проверка. Результаты — в `out/metrics.json`
+- p-значения сырые, q — Benjamini–Hochberg FDR внутри каждой таблицы; это
+  разведочный анализ, а не подтверждающая проверка. Результаты — в `out/metrics.json`
   (`eda`, `traditional`, `meta_analysis`) и в обоих отчётах.
 
 ## 8. КТ-2: заморозка
@@ -1792,31 +1792,38 @@ def build_report(results, checker=None, runtime_seconds=None):
     )
     spear_rows = "\n".join(
         f"<tr><td>{esc(r['label'])}</td><td>{r['rho_bmi']:.3f}</td><td>{pfmt(r['p_bmi'])}</td>"
-        f"<td>{r['rho_obesity']:.3f}</td><td>{pfmt(r['p_obesity'])}</td></tr>"
+        f"<td>{pfmt(r.get('q_bmi', float('nan')))}</td>"
+        f"<td>{r['rho_obesity']:.3f}</td><td>{pfmt(r['p_obesity'])}</td>"
+        f"<td>{pfmt(r.get('q_obesity', float('nan')))}</td></tr>"
         for r in eda["spearman"]
     )
     chi_rows = "\n".join(
         f"<tr><td>{esc(r['label'])}</td><td>{r['n']}</td><td>{r['chi2']:.2f}</td>"
-        f"<td>{pfmt(r['p'])}</td><td>{r['cramers_v']:.3f}</td></tr>"
+        f"<td>{pfmt(r['p'])}</td><td>{pfmt(r.get('q', float('nan')))}</td>"
+        f"<td>{r['cramers_v']:.3f}</td></tr>"
         for r in eda["chi_square"]
     )
     mw_rows = "\n".join(
         f"<tr><td>{esc(r['label'])}</td><td>{r['median_nonobese']:.2f}</td>"
         f"<td>{r['median_obese']:.2f}</td><td>{r['median_diff']:+.2f}</td>"
-        f"<td>{r['rank_biserial']:+.3f}</td><td>{pfmt(r['p'])}</td></tr>"
+        f"<td>{r['rank_biserial']:+.3f}</td><td>{pfmt(r['p'])}</td>"
+        f"<td>{pfmt(r.get('q', float('nan')))}</td></tr>"
         for r in eda["mann_whitney"]
     )
     kw_rows = "\n".join(
         f"<tr><td>{esc(r['label'])}</td><td>{r['n']}</td><td>{r['n_groups']}</td>"
-        f"<td>{r['h']:.2f}</td><td>{pfmt(r['p'])}</td></tr>"
+        f"<td>{r['h']:.2f}</td><td>{pfmt(r['p'])}</td>"
+        f"<td>{pfmt(r.get('q', float('nan')))}</td></tr>"
         for r in eda["kruskal"]
     )
     anova_rows = "\n".join(
         f"<tr><td>{esc(r['comparison'])}</td><td>{r['n']}</td><td>{r['n_groups']}</td>"
-        f"<td>{r['f']:.2f}</td><td>{pfmt(r['p'])}</td></tr>"
+        f"<td>{r['f']:.2f}</td><td>{pfmt(r['p'])}</td>"
+        f"<td>{pfmt(r.get('q', float('nan')))}</td></tr>"
         for r in eda["anova"]
     )
     cl = clusters["summary"]
+    st = cl["stability"]
     cluster_rows = "\n".join(
         f"<tr><td>К{j + 1}</td><td>{esc(cl['labels'][j])}</td>"
         f"<td>{cl['sizes'][j]:,}</td><td>{cl['obesity_rate'][j] * 100:.0f}%</td></tr>".replace(",", " ")
@@ -2061,7 +2068,7 @@ li {{ margin:4px 0; }}
 
 <div class="card">
   <h2>2.1. EDA: описательные статистики, boxplot, корреляции</h2>
-  <p>Ниже — разведочный анализ <b>до</b> модели на выборке после очистки (n = {eda['n']:,}; до complete-case). Распределения, разброс по группам ожирения и корреляционная матрица. Тесты не корректированы на множественные сравнения; это описательный шаг, а не подтверждающая проверка.</p>
+  <p>Ниже — разведочный анализ <b>до</b> модели на выборке после очистки (n = {eda['n']:,}; до complete-case). Распределения, разброс по группам ожирения и корреляционная матрица. p — сырые, q — Benjamini–Hochberg FDR внутри каждой таблицы; это описательный шаг, а не подтверждающая проверка.</p>
   <h3>Описательные статистики</h3>
   <table><thead><tr><th>Переменная</th><th>n</th><th>Пропуски</th><th>Медиана (IQR)</th><th>Среднее ± SD</th><th>Мин – макс</th></tr></thead><tbody>{desc_rows}</tbody></table>
   <img src="data:image/png;base64,{figs['box']}" alt="Boxplot привычек по статусу ожирения">
@@ -2069,9 +2076,9 @@ li {{ margin:4px 0; }}
   <img src="data:image/png;base64,{figs['corr']}" alt="Корреляционная матрица">
   <p class="small muted">Spearman: устойчив к выбросам и нелинейности; ИМТ и ожирение включены для ориентира.</p>
   <h3>Корреляции с ИМТ и ожирением</h3>
-  <table><thead><tr><th>Переменная</th><th>ρ с ИМТ</th><th>p</th><th>ρ с ожирением</th><th>p</th></tr></thead><tbody>{spear_rows}</tbody></table>
+  <table><thead><tr><th>Переменная</th><th>ρ с ИМТ</th><th>p</th><th>q (BH)</th><th>ρ с ожирением</th><th>p</th><th>q (BH)</th></tr></thead><tbody>{spear_rows}</tbody></table>
   <h3>Связь категориальных контролей с ожирением</h3>
-  <table><thead><tr><th>Переменная</th><th>n</th><th>χ²</th><th>p</th><th>Cramér's V</th></tr></thead><tbody>{chi_rows}</tbody></table>
+  <table><thead><tr><th>Переменная</th><th>n</th><th>χ²</th><th>p</th><th>q (BH)</th><th>Cramér's V</th></tr></thead><tbody>{chi_rows}</tbody></table>
   <div class="note">Корреляции и χ² не учитывают конфаундеры. Например, возраст связан и с ИМТ, и с привычками, поэтому «сырая» связь может исчезнуть в модели.</div>
 </div>
 
@@ -2094,6 +2101,7 @@ li {{ margin:4px 0; }}
   <details><summary>Silhouette по числу кластеров</summary>
     <table><thead><tr><th>k</th><th>silhouette</th></tr></thead><tbody>{silhouette_rows}</tbody></table>
   </details>
+  <p class="small"><b>Устойчивость разбиения.</b> ARI к базовому разбиению: по 10 seed'ам — {st['ari_seed_mean']:.2f} в среднем (мин {st['ari_seed_min']:.2f}); по 10 подвыборкам 80% — {st['ari_subsample_mean']:.2f} в среднем (мин {st['ari_subsample_min']:.2f}). ARI ≈ 1 означает почти то же разбиение; значения ниже 0.8 указывали бы на нестабильные когорты.</p>
   <div class="note">Когорты — описательные комбинации привычек, а не причинные типы. Различия в доле ожирения между ними — ассоциации; малый silhouette означает, что границы могут смещаться при другой выборке.</div>
 </div>
 
@@ -2164,9 +2172,9 @@ li {{ margin:4px 0; }}
   <img src="data:image/png;base64,{figs['trad']}" alt="Традиционный анализ">
   <h3>Непараметрические тесты и ANOVA</h3>
   <p class="small">Mann–Whitney U сравнивает распределение признака у людей с ожирением и без; rank-biserial — размер эффекта (положительный = выше в группе ожирения). Kruskal–Wallis — непараметрический аналог ANOVA по группам образования. ANOVA — сравнение среднего ИМТ по клинически осмысленным группам.</p>
-  <table><thead><tr><th>Признак</th><th>Медиана, нет ожирения</th><th>Медиана, ожирение</th><th>Разница</th><th>Rank-biserial</th><th>p (Mann–Whitney)</th></tr></thead><tbody>{mw_rows}</tbody></table>
-  <table><thead><tr><th>Признак</th><th>n</th><th>Групп</th><th>H</th><th>p (Kruskal–Wallis)</th></tr></thead><tbody>{kw_rows}</tbody></table>
-  <table><thead><tr><th>Сравнение</th><th>n</th><th>Групп</th><th>F</th><th>p (ANOVA)</th></tr></thead><tbody>{anova_rows}</tbody></table>
+  <table><thead><tr><th>Признак</th><th>Медиана, нет ожирения</th><th>Медиана, ожирение</th><th>Разница</th><th>Rank-biserial</th><th>p (Mann–Whitney)</th><th>q (BH)</th></tr></thead><tbody>{mw_rows}</tbody></table>
+  <table><thead><tr><th>Признак</th><th>n</th><th>Групп</th><th>H</th><th>p (Kruskal–Wallis)</th><th>q (BH)</th></tr></thead><tbody>{kw_rows}</tbody></table>
+  <table><thead><tr><th>Сравнение</th><th>n</th><th>Групп</th><th>F</th><th>p (ANOVA)</th><th>q (BH)</th></tr></thead><tbody>{anova_rows}</tbody></table>
   <h3>Счёт неблагоприятных признаков</h3>
   <p>Складываем четыре флага: низкая клетчатка, сон &lt;7 ч, PHQ-9 ≥1, активность &lt;150 мин/нед.</p>
   <table><thead><tr><th>Число флагов</th><th>n</th><th>Ожирение</th></tr></thead><tbody>{score_rows}</tbody></table>
@@ -2369,31 +2377,38 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
     )
     spear_rows = "\n".join(
         f"<tr><td>{esc(r['label'])}</td><td>{r['rho_bmi']:.3f}</td><td>{phtml(r['p_bmi'])}</td>"
-        f"<td>{r['rho_obesity']:.3f}</td><td>{phtml(r['p_obesity'])}</td></tr>"
+        f"<td>{phtml(r.get('q_bmi', float('nan')))}</td>"
+        f"<td>{r['rho_obesity']:.3f}</td><td>{phtml(r['p_obesity'])}</td>"
+        f"<td>{phtml(r.get('q_obesity', float('nan')))}</td></tr>"
         for r in eda["spearman"]
     )
     chi_rows = "\n".join(
         f"<tr><td>{esc(r['label'])}</td><td>{r['n']}</td><td>{r['chi2']:.2f}</td>"
-        f"<td>{phtml(r['p'])}</td><td>{r['cramers_v']:.3f}</td></tr>"
+        f"<td>{phtml(r['p'])}</td><td>{phtml(r.get('q', float('nan')))}</td>"
+        f"<td>{r['cramers_v']:.3f}</td></tr>"
         for r in eda["chi_square"]
     )
     mw_rows = "\n".join(
         f"<tr><td>{esc(r['label'])}</td><td>{r['median_nonobese']:.2f}</td>"
         f"<td>{r['median_obese']:.2f}</td><td>{r['median_diff']:+.2f}</td>"
-        f"<td>{r['rank_biserial']:+.3f}</td><td>{phtml(r['p'])}</td></tr>"
+        f"<td>{r['rank_biserial']:+.3f}</td><td>{phtml(r['p'])}</td>"
+        f"<td>{phtml(r.get('q', float('nan')))}</td></tr>"
         for r in eda["mann_whitney"]
     )
     kw_rows = "\n".join(
         f"<tr><td>{esc(r['label'])}</td><td>{r['n']}</td><td>{r['n_groups']}</td>"
-        f"<td>{r['h']:.2f}</td><td>{phtml(r['p'])}</td></tr>"
+        f"<td>{r['h']:.2f}</td><td>{phtml(r['p'])}</td>"
+        f"<td>{phtml(r.get('q', float('nan')))}</td></tr>"
         for r in eda["kruskal"]
     )
     anova_rows = "\n".join(
         f"<tr><td>{esc(r['comparison'])}</td><td>{r['n']}</td><td>{r['n_groups']}</td>"
-        f"<td>{r['f']:.2f}</td><td>{phtml(r['p'])}</td></tr>"
+        f"<td>{r['f']:.2f}</td><td>{phtml(r['p'])}</td>"
+        f"<td>{phtml(r.get('q', float('nan')))}</td></tr>"
         for r in eda["anova"]
     )
     cl = clusters["summary"]
+    st = cl["stability"]
     cluster_rows = "\n".join(
         f"<tr><td>К{j + 1}</td><td>{esc(cl['labels'][j])}</td>"
         f"<td>{cl['sizes'][j]:,}</td><td>{cl['obesity_rate'][j] * 100:.0f}%</td></tr>".replace(",", " ")
@@ -2540,8 +2555,8 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <table><thead><tr><th>Переменная</th><th>n</th><th>Пропуски</th><th>Медиана (IQR)</th><th>Среднее ± SD</th><th>Мин – макс</th></tr></thead><tbody>{desc_rows}</tbody></table>
 <img src="data:image/png;base64,{figs['box']}" alt="Boxplot">
 <img src="data:image/png;base64,{figs['corr']}" alt="Корреляции">
-<table><thead><tr><th>Переменная</th><th>ρ с ИМТ</th><th>p</th><th>ρ с ожирением</th><th>p</th></tr></thead><tbody>{spear_rows}</tbody></table>
-<table><thead><tr><th>Переменная</th><th>n</th><th>χ²</th><th>p</th><th>Cramér's V</th></tr></thead><tbody>{chi_rows}</tbody></table>
+<table><thead><tr><th>Переменная</th><th>ρ с ИМТ</th><th>p</th><th>q (BH)</th><th>ρ с ожирением</th><th>p</th><th>q (BH)</th></tr></thead><tbody>{spear_rows}</tbody></table>
+<table><thead><tr><th>Переменная</th><th>n</th><th>χ²</th><th>p</th><th>q (BH)</th><th>Cramér's V</th></tr></thead><tbody>{chi_rows}</tbody></table>
 <p class="small">{eda['note']}</p>
 
 <h2>2.2. PCA и корреляции</h2>
@@ -2555,6 +2570,7 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <img src="data:image/png;base64,{figs['cluster']}" alt="Когорты привычек">
 <img src="data:image/png;base64,{figs['cluster_profile']}" alt="Профили когорт">
 <details><summary>Silhouette по k</summary><table><thead><tr><th>k</th><th>silhouette</th></tr></thead><tbody>{silhouette_rows}</tbody></table></details>
+<p class="small"><b>Устойчивость:</b> ARI по 10 seed'ам — {st['ari_seed_mean']:.2f} (мин {st['ari_seed_min']:.2f}); по 10 подвыборкам 80% — {st['ari_subsample_mean']:.2f} (мин {st['ari_subsample_min']:.2f}).</p>
 
 <h2>3. Модель</h2>
 <table><thead><tr><th>Модель</th><th>ROC AUC (95% CI)</th><th>PR AUC</th><th>F1</th><th>Accuracy</th><th>Balanced acc.</th><th>Log loss</th><th>Brier</th><th>Калибровка, slope / ECE</th></tr></thead><tbody>
@@ -2584,8 +2600,8 @@ def build_engineer_report(results, figs, runtime_seconds=None, checker=None):
 <table><thead><tr><th>Фактор</th><th>Сравнение</th><th>Ожирение в группе</th><th>Ожирение в референсе</th><th>OR (95% CI)</th><th>p</th></tr></thead><tbody>{trad_rows}</tbody></table>
 <h3>Mann–Whitney U, Kruskal–Wallis, ANOVA</h3>
 <table><thead><tr><th>Признак</th><th>Медиана, нет ожирения</th><th>Медиана, ожирение</th><th>Разница</th><th>Rank-biserial</th><th>p (MWU)</th></tr></thead><tbody>{mw_rows}</tbody></table>
-<table><thead><tr><th>Признак</th><th>n</th><th>Групп</th><th>H</th><th>p (KW)</th></tr></thead><tbody>{kw_rows}</tbody></table>
-<table><thead><tr><th>Сравнение</th><th>n</th><th>Групп</th><th>F</th><th>p (ANOVA)</th></tr></thead><tbody>{anova_rows}</tbody></table>
+<table><thead><tr><th>Признак</th><th>n</th><th>Групп</th><th>H</th><th>p (KW)</th><th>q (BH)</th></tr></thead><tbody>{kw_rows}</tbody></table>
+<table><thead><tr><th>Сравнение</th><th>n</th><th>Групп</th><th>F</th><th>p (ANOVA)</th><th>q (BH)</th></tr></thead><tbody>{anova_rows}</tbody></table>
 <table><thead><tr><th>Число флагов</th><th>n</th><th>Ожирение</th></tr></thead><tbody>{score_rows}</tbody></table>
 <p class="small">AUC счёта = {trad['auc_score']:.3f}; логит на четырёх флагах (CV) = {trad['auc_flags_cv']:.3f}; полная модель (CV) = {trad['auc_full_cv']:.3f}.</p>
 <div class="note"><b>Стоимость.</b> Полный прогон конвейера: {runtime_txt} (измерено; 1000 bootstrap + 1000 permutation). Вручную: ~2–3 ч (оценка). Токены сессии учитывает харнес OpenCode; фактические числа — в <code>review/llm_report_review.md</code>.</div>

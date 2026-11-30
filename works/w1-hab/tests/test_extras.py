@@ -50,6 +50,22 @@ class ExtrasTest(unittest.TestCase):
         self.assertEqual(len(out["summary"]["labels"]), 3)
         self.assertEqual(set(out["summary"]["silhouette_by_k"]), {2, 3, 4, 5, 6})
         self.assertEqual(out["coords"].shape[0], 300)
+        st = out["summary"]["stability"]
+        self.assertIn("ari_seed_mean", st)
+        self.assertTrue(0 <= st["ari_seed_min"] <= 1)
+        self.assertTrue(0 <= st["ari_subsample_min"] <= 1)
+
+    def test_bh_q_values(self):
+        from eda import mann_whitney_table
+
+        rng = np.random.default_rng(3)
+        df = pd.DataFrame({c: rng.normal(size=120) for c in NUMERIC})
+        df["obesity"] = rng.integers(0, 2, size=120)
+        df.loc[df["obesity"] == 1, "log_pota"] -= 0.8
+        rows = mann_whitney_table(df)
+        self.assertTrue(rows)
+        self.assertTrue(all("q" in r for r in rows))
+        self.assertTrue(all(r["q"] >= r["p"] - 1e-12 for r in rows))
 
     def test_cache_freshness(self):
         with tempfile.TemporaryDirectory() as d:

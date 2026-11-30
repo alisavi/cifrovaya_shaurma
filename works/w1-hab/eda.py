@@ -23,6 +23,7 @@ from scipy.stats import (
 )
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
+from statsmodels.stats.multitest import multipletests
 
 # Human labels used in tables and figures.
 LABELS = {
@@ -69,6 +70,19 @@ CATEGORICAL = ["RIAGENDR", "RIDRETH1", "DMDEDUC2", "SMQ020", "SLQ050"]
 
 def _label(name: str) -> str:
     return LABELS.get(name, (name, ""))[0]
+
+
+def _bh(rows: list[dict], pkey: str = "p", qkey: str = "q") -> list[dict]:
+    """Benjamini–Hochberg FDR for a list of result rows."""
+    ps = [r[pkey] for r in rows if r.get(pkey) is not None]
+    if not ps:
+        return rows
+    q = multipletests(ps, method="fdr_bh")[1]
+    it = iter(q)
+    for r in rows:
+        if r.get(pkey) is not None:
+            r[qkey] = float(next(it))
+    return rows
 
 
 def descriptive(df: pd.DataFrame, features: Iterable[str] = NUMERIC) -> list[dict]:
@@ -119,6 +133,8 @@ def spearman_table(df: pd.DataFrame, features: Iterable[str] = NUMERIC) -> list[
                 "p_obesity": float(p_ob),
             }
         )
+    _bh(rows, "p_bmi", "q_bmi")
+    _bh(rows, "p_obesity", "q_obesity")
     return rows
 
 
@@ -155,6 +171,7 @@ def mann_whitney_table(df: pd.DataFrame, features: Iterable[str] = NUMERIC) -> l
                 "rank_biserial": float(r),
             }
         )
+    _bh(rows, "p", "q")
     return rows
 
 
@@ -189,6 +206,7 @@ def kruskal_table(
                 "p": float(p),
             }
         )
+    _bh(rows, "p", "q")
     return rows
 
 
@@ -247,6 +265,7 @@ def anova_table(df: pd.DataFrame) -> list[dict]:
                 },
             }
         )
+    _bh(rows, "p", "q")
     return rows
 
 
@@ -286,6 +305,7 @@ def chi_square_table(df: pd.DataFrame) -> list[dict]:
                 "cramers_v": cramers_v(tab),
             }
         )
+    _bh(rows, "p", "q")
     return rows
 
 
@@ -331,7 +351,8 @@ def build_eda(df: pd.DataFrame) -> dict:
         "n": int(len(df)),
         "note": (
             "Описательная статистика и традиционные тесты на модельной выборке. "
-            "p-значения не скорректированы на множественные сравнения; "
-            "это разведочный анализ, а не подтверждающая проверка гипотез."
+            "p-значения не скорректированы; q — Benjamini–Hochberg FDR внутри "
+            "каждой таблицы. Это разведочный анализ, а не подтверждающая "
+            "проверка гипотез."
         ),
     }

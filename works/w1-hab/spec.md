@@ -121,10 +121,12 @@ ML-B принимает: β, OR, 95% bootstrap CI, направление, си�
 6. `out/metrics.json`, `out/factors.csv`, `report/report.html`,
    `report/report_engineer.html`.
 7. EDA: описательные статистики, boxplot, корреляционная матрица; традиционные
-   тесты — Mann–Whitney U, Kruskal–Wallis, ANOVA, χ².
+   тесты — Mann–Whitney U, Kruskal–Wallis, ANOVA, χ²; p — сырые,
+   q — Benjamini–Hochberg FDR внутри таблицы.
 8. PCA: scree, накопленная дисперсия, нагрузки PC1/PC2; корреляции.
 9. Кластерный анализ: k-means по привычкам, PCA-скаттер с областями когорт,
-   профили и доля ожирения по когортам (описательно, не причинно).
+   профили и доля ожирения по когортам; устойчивость — ARI по seed'ам и
+   подвыборкам (описательно, не причинно).
 10. Гармонизация массивов: таблица сопоставимости NHANES/BRFSS/AI4FoodDB.
 11. Мета-анализ: Fisher-z, fixed/random effects, Q, I², τ² для связи
     «активность–ИМТ».
