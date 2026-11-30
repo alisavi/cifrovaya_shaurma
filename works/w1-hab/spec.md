@@ -160,6 +160,7 @@ works/w1-hab/
   data/{PASSPORT.md,fetch.py,fetch.sh,raw/}
   out/{metrics.json,factors.csv,feature_map.json,harmonisation.csv,notebook_run.json,figures/}
   report/{report.html,report_engineer.html}
+  presentation/{Привычки_и_здоровье_защита.pptx,pdf,template.pptx,make_presentation.py,README.md}
   review/{report.json,llm_report_review.md}
 ```
 

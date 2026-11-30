@@ -55,7 +55,7 @@
 - EDA p-значения сырые; q — Benjamini–Hochberg FDR внутри каждой таблицы.
 - Калибровка модели: ECE 0,024, slope 0,93; кривая — в отчёте.
 - Survey-веса: доля ожирения в NHANES 43,3% → 43,7% с `WTMEC2YR`;
-  в BRFSS 34,6% → 34,4% с `_LLCPWT`; OR с весами — чувствительность,
+  в BRFSS 34,6% → 34,0% с `_LLCPWT`; OR с весами — чувствительность,
   SE design-based (Taylor, страты/PSU, t-CI); в BRFSS _PSU уникален, кластер-робастность ограничена.
 - PCA: PC1+PC2 объясняют 45% дисперсии; мета-анализ «активность–ИМТ»:
   fixed r = −0,12, random r = −0,08 (CI включает 0), I² = 95% — общий эффект
@@ -84,6 +84,8 @@
 - `report/report_engineer.html` — инженерная версия.
 - `out/metrics.json`, `out/factors.csv`, `out/harmonisation.csv` — числа, факторы, гармонизация.
 - `out/figures/`, `out/notebook_run.json` — сохранённые рисунки и метаданные прогона.
+- `presentation/Привычки_и_здоровье_защита.pptx` — 9 слайдов по шаблону Цифровой кафедры.
+- `presentation/Привычки_и_здоровье_защита.pdf` — PDF-версия.
 - `.opencode/opencode.json` — модель без ключей; ключи только в окружении.
 
 ## Запуск
@@ -178,6 +180,8 @@ works/w1-hab/
   out/                       итоговые артефакты
   report/report.html         яркая версия
   report/report_engineer.html инженерная версия
+  presentation/              pptx + pdf + шаблон + сборка
+  presentation/README.md     карта «план защиты → слайды»
   report/importance_ci.svg   важность блоков с CI (ML-B)
   review/report.json         checker
   review/llm_report_review.md
