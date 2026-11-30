@@ -1,6 +1,7 @@
 {
   "rubric": "practice-v1",
-  "checked_at": "2026-11-30T04:17:20+00:00",
+  "checker_version": 4,
+  "checked_at": "2026-11-30T04:52:54+00:00",
   "artifacts": {
     "works/w1-hab/spec.md": "ok",
     "works/w1-hab/data/PASSPORT.md": "ok",
@@ -16,9 +17,9 @@
       "status": "ok",
       "weight": 0.12,
       "evidence": [
-        "ссылка на источник: URL/DOI в PASSPORT.md",
-        "лицензия: раздел лицензий",
-        "sha256 указан: 11 хешей в паспорте",
+        "ссылка на источник: «…активность, ИМТ, давление, пульс | https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2017 | Public domain (U.S. Government w…»",
+        "лицензия: «…| Источник | Что берём | Ссылка | Лицензия |\n|---|---|---|---|\n| NHANES 2017–…»",
+        "sha256 указан: 11 хешей в data/PASSPORT.md",
         "фактический хеш совпадает: проверено файлов: 11, совпало: 11"
       ],
       "gap": [],
@@ -26,17 +27,17 @@
         {
           "check": "ссылка на источник",
           "status": "ok",
-          "evidence": "URL/DOI в PASSPORT.md"
+          "evidence": "«…активность, ИМТ, давление, пульс | https://wwwn.cdc.gov/nchs/nhanes/continuousnhanes/default.aspx?BeginYear=2017 | Public domain (U.S. Government w…»"
         },
         {
           "check": "лицензия",
           "status": "ok",
-          "evidence": "раздел лицензий"
+          "evidence": "«…| Источник | Что берём | Ссылка | Лицензия |\n|---|---|---|---|\n| NHANES 2017–…»"
         },
         {
           "check": "sha256 указан",
           "status": "ok",
-          "evidence": "11 хешей в паспорте"
+          "evidence": "11 хешей в data/PASSPORT.md"
         },
         {
           "check": "фактический хеш совпадает",
@@ -54,7 +55,8 @@
       "evidence": [
         "spec.md: вопрос, данные, метод, границы: works/w1-hab/spec.md",
         "data/raw, out, report, review: каталоги на месте",
-        "скрипт загрузки данных: data/fetch.sh"
+        "скрипт загрузки данных: data/fetch.py",
+        "заявленные доп. артефакты: на месте; рисунков: 24"
       ],
       "gap": [],
       "checks": [
@@ -71,7 +73,12 @@
         {
           "check": "скрипт загрузки данных",
           "status": "ok",
-          "evidence": "data/fetch.sh"
+          "evidence": "data/fetch.py"
+        },
+        {
+          "check": "заявленные доп. артефакты",
+          "status": "ok",
+          "evidence": "на месте; рисунков: 24"
         }
       ],
       "blockers": []
@@ -82,26 +89,32 @@
       "status": "ok",
       "weight": 0.15,
       "evidence": [
-        "четыре блока различены: блоки: питание, сон, стресс, активность",
-        "таблица соответствия колонок блокам: out/feature_map.json",
-        "целевая переменная определена: obesity: BMI >= 30 кг/м² (ожирение, измеренный рост и вес)"
+        "четыре блока различены: блоки: питание (7), сон (3), стресс (1), активность (2)",
+        "таблица соответствия колонок блокам: out/feature_map.json: 18 колонок",
+        "целевая переменная определена: obesity: BMI >= 30 кг/м² (ожирение, измеренный рост и вес)",
+        "ИМТ/цель не входит в признаки: признаков: 18; утечки нет"
       ],
       "gap": [],
       "checks": [
         {
           "check": "четыре блока различены",
           "status": "ok",
-          "evidence": "блоки: питание, сон, стресс, активность"
+          "evidence": "блоки: питание (7), сон (3), стресс (1), активность (2)"
         },
         {
           "check": "таблица соответствия колонок блокам",
           "status": "ok",
-          "evidence": "out/feature_map.json"
+          "evidence": "out/feature_map.json: 18 колонок"
         },
         {
           "check": "целевая переменная определена",
           "status": "ok",
           "evidence": "obesity: BMI >= 30 кг/м² (ожирение, измеренный рост и вес)"
+        },
+        {
+          "check": "ИМТ/цель не входит в признаки",
+          "status": "ok",
+          "evidence": "признаков: 18; утечки нет"
         }
       ],
       "blockers": []
@@ -112,29 +125,31 @@
       "status": "ok",
       "weight": 0.15,
       "evidence": [
-        "приведены типы: sample/типы описаны в spec и metrics.json",
-        "учтены пропуски: missing_pct: 6 переменных",
-        "дубликаты: duplicates = 0",
+        "приведены типы: dtypes для 18 признаков",
+        "учтены пропуски: missing_pct: 6 переменных с пропусками",
+        "дубликаты проверены и зафиксированы: duplicates=0, в модели=0",
         "выбросы с правилами: правил: 6",
+        "пропуски не считаются выбросами: каждое правило фиксирует missing_kept",
         "средним не заполняли: none (complete-case); no mean/median filling",
-        "n до/после: 9254 → 4082; шагов: 12"
+        "n до/после сходится по шагам: 9254 → 4082 за 12 шагов",
+        "коды отказа не попали в минуты активности: max MVPA = 14,580 мин/нед (предел 20,160)"
       ],
       "gap": [],
       "checks": [
         {
           "check": "приведены типы",
           "status": "ok",
-          "evidence": "sample/типы описаны в spec и metrics.json"
+          "evidence": "dtypes для 18 признаков"
         },
         {
           "check": "учтены пропуски",
           "status": "ok",
-          "evidence": "missing_pct: 6 переменных"
+          "evidence": "missing_pct: 6 переменных с пропусками"
         },
         {
-          "check": "дубликаты",
+          "check": "дубликаты проверены и зафиксированы",
           "status": "ok",
-          "evidence": "duplicates = 0"
+          "evidence": "duplicates=0, в модели=0"
         },
         {
           "check": "выбросы с правилами",
@@ -142,14 +157,24 @@
           "evidence": "правил: 6"
         },
         {
+          "check": "пропуски не считаются выбросами",
+          "status": "ok",
+          "evidence": "каждое правило фиксирует missing_kept"
+        },
+        {
           "check": "средним не заполняли",
           "status": "ok",
           "evidence": "none (complete-case); no mean/median filling"
         },
         {
-          "check": "n до/после",
+          "check": "n до/после сходится по шагам",
           "status": "ok",
-          "evidence": "9254 → 4082; шагов: 12"
+          "evidence": "9254 → 4082 за 12 шагов"
+        },
+        {
+          "check": "коды отказа не попали в минуты активности",
+          "status": "ok",
+          "evidence": "max MVPA = 14,580 мин/нед (предел 20,160)"
         }
       ],
       "blockers": []
@@ -161,8 +186,9 @@
       "weight": 0.2,
       "evidence": [
         "константный baseline: baseline AUC=0.5",
-        "логистическая регрессия, train/test: test AUC=0.6542603490180449, CV=0.674926337238646",
-        "permutation importance: out/factors.csv: perm_importance + 95% CI",
+        "логистическая регрессия, test AUC и CV: test AUC=0.6542603490180449, CI=[0.6198564133299516, 0.6840311643228838], CV=0.674926337238646",
+        "train/test не пересекаются и совпадают с split: train 3061, test 1021, пересечение 0; metrics.split 3061/1021",
+        "permutation importance с CI: блоков: 5; ΔAUC + CI в factors.csv",
         "метрики и random_state: seed=42"
       ],
       "gap": [],
@@ -173,14 +199,19 @@
           "evidence": "baseline AUC=0.5"
         },
         {
-          "check": "логистическая регрессия, train/test",
+          "check": "логистическая регрессия, test AUC и CV",
           "status": "ok",
-          "evidence": "test AUC=0.6542603490180449, CV=0.674926337238646"
+          "evidence": "test AUC=0.6542603490180449, CI=[0.6198564133299516, 0.6840311643228838], CV=0.674926337238646"
         },
         {
-          "check": "permutation importance",
+          "check": "train/test не пересекаются и совпадают с split",
           "status": "ok",
-          "evidence": "out/factors.csv: perm_importance + 95% CI"
+          "evidence": "train 3061, test 1021, пересечение 0; metrics.split 3061/1021"
+        },
+        {
+          "check": "permutation importance с CI",
+          "status": "ok",
+          "evidence": "блоков: 5; ΔAUC + CI в factors.csv"
         },
         {
           "check": "метрики и random_state",
@@ -197,9 +228,10 @@
       "weight": 0.15,
       "evidence": [
         "направление по каждому фактору: строк: 24",
-        "мера силы: strength + |coef|",
-        "95% CI: ci_low/ci_high в factors.csv",
-        "неинформативные не выданы за значимые: direction=unclear: 8 из 24 (оставлены как unclear)"
+        "мера силы: strength по |coef|",
+        "95% CI заполнен и содержит OR: все строки",
+        "direction согласован с CI (неинформативные не выданы за значимые): 8 unclear из 24; противоречий нет",
+        "канонический CI — train-only: ci_scope=['train (n=3061; test excluded)']; n=['3061']; n_train=3061"
       ],
       "gap": [],
       "checks": [
@@ -211,17 +243,22 @@
         {
           "check": "мера силы",
           "status": "ok",
-          "evidence": "strength + |coef|"
+          "evidence": "strength по |coef|"
         },
         {
-          "check": "95% CI",
+          "check": "95% CI заполнен и содержит OR",
           "status": "ok",
-          "evidence": "ci_low/ci_high в factors.csv"
+          "evidence": "все строки"
         },
         {
-          "check": "неинформативные не выданы за значимые",
+          "check": "direction согласован с CI (неинформативные не выданы за значимые)",
           "status": "ok",
-          "evidence": "direction=unclear: 8 из 24 (оставлены как unclear)"
+          "evidence": "8 unclear из 24; противоречий нет"
+        },
+        {
+          "check": "канонический CI — train-only",
+          "status": "ok",
+          "evidence": "ci_scope=['train (n=3061; test excluded)']; n=['3061']; n_train=3061"
         }
       ],
       "blockers": []
@@ -233,8 +270,10 @@
       "weight": 0.08,
       "evidence": [
         "report.html существует: 1925834 байт",
-        "секция «Традиционный способ»: найдена в HTML",
-        "согласован с metrics.json / factors.csv: AUC и n модели присутствуют в отчёте"
+        "секция «Традиционный способ»: «…гипертензия 140/90 и пульс >90. 7. Традиционный способ До ML ту же задачу решали бы табли…»",
+        "числа отчёта согласованы с metrics.json / factors.csv: n, события, AUC, ΔAUC блоков, OR ключевых факторов найдены",
+        "явные вердикты H1–H3: найдены: H1, H2, H3",
+        "нет NaN/None в тексте: чисто"
       ],
       "gap": [],
       "checks": [
@@ -246,12 +285,22 @@
         {
           "check": "секция «Традиционный способ»",
           "status": "ok",
-          "evidence": "найдена в HTML"
+          "evidence": "«…гипертензия 140/90 и пульс >90. 7. Традиционный способ До ML ту же задачу решали бы табли…»"
         },
         {
-          "check": "согласован с metrics.json / factors.csv",
+          "check": "числа отчёта согласованы с metrics.json / factors.csv",
           "status": "ok",
-          "evidence": "AUC и n модели присутствуют в отчёте"
+          "evidence": "n, события, AUC, ΔAUC блоков, OR ключевых факторов найдены"
+        },
+        {
+          "check": "явные вердикты H1–H3",
+          "status": "ok",
+          "evidence": "найдены: H1, H2, H3"
+        },
+        {
+          "check": "нет NaN/None в тексте",
+          "status": "ok",
+          "evidence": "чисто"
         }
       ],
       "blockers": []
@@ -262,26 +311,26 @@
       "status": "ok",
       "weight": 0.05,
       "evidence": [
-        "нет причинных формулировок: запрещённых фраз нет",
-        "выводы как гипотезы/ассоциации: формулировки «связан/гипотеза/ассоциация»",
-        "ограничения наблюдательных данных: раздел «Ограничения»"
+        "нет причинных формулировок: проверено источников: 5; находок нет",
+        "выводы как гипотезы/ассоциации: «…сильный блок, но ранг не устойчив: ассоциация, не причина Питание — точечно са…»",
+        "ограничения наблюдательных данных: упомянуто: конфаундер, обратн, самоотч, complete-case"
       ],
       "gap": [],
       "checks": [
         {
           "check": "нет причинных формулировок",
           "status": "ok",
-          "evidence": "запрещённых фраз нет"
+          "evidence": "проверено источников: 5; находок нет"
         },
         {
           "check": "выводы как гипотезы/ассоциации",
           "status": "ok",
-          "evidence": "формулировки «связан/гипотеза/ассоциация»"
+          "evidence": "«…сильный блок, но ранг не устойчив: ассоциация, не причина Питание — точечно са…»"
         },
         {
           "check": "ограничения наблюдательных данных",
           "status": "ok",
-          "evidence": "раздел «Ограничения»"
+          "evidence": "упомянуто: конфаундер, обратн, самоотч, complete-case"
         }
       ],
       "blockers": []
@@ -294,7 +343,8 @@
       "evidence": [
         "seed: seed=42",
         "версии библиотек: python 3.12.10, pandas 2.2.2, numpy 1.26.4, scikit-learn 1.6.0",
-        "скрипт загрузки данных: data/fetch.sh"
+        "скрипт загрузки данных: data/fetch.py",
+        "KT-2 freeze: sha256 handover совпадает: 2 файлов совпали (с учётом CRLF)"
       ],
       "gap": [],
       "checks": [
@@ -311,7 +361,12 @@
         {
           "check": "скрипт загрузки данных",
           "status": "ok",
-          "evidence": "data/fetch.sh"
+          "evidence": "data/fetch.py"
+        },
+        {
+          "check": "KT-2 freeze: sha256 handover совпадает",
+          "status": "ok",
+          "evidence": "2 файлов совпали (с учётом CRLF)"
         }
       ],
       "blockers": []
@@ -324,5 +379,10 @@
   },
   "blockers": [],
   "forbidden_issues": [],
+  "not_automated": [
+    "достаточно ли строг критерий гипотезы (напр. совпадение знака при CI, включающем 1)",
+    "корректность кодировок в исходном коде очистки, кроме проверяемых по выходам",
+    "уместность метода и интерпретации — проверяет человек"
+  ],
   "note": "Оценку выставляет человек; здесь только соответствие рубрике. weighted_compliance — техническая доля выполненных критериев."
 }

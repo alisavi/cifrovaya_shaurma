@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "updated": "2026-11-30",
   "active": "education",
   "bundles": {
@@ -7,7 +7,7 @@
       "title": "Education: аналитика привычек",
       "description": "Набор скиллов для учебного практикума по наблюдательным данным о питании, сне, стрессе и активности.",
       "file": "education.bundle.json",
-      "version": 3,
+      "version": 4,
       "skills": [
         "executor",
         "checker"
