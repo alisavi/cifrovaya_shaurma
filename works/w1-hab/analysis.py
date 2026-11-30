@@ -1169,7 +1169,8 @@ def external_ai4food():
         .merge(da[["id", "stress_score"]], on="id", how="left")
     )
     d["sleep_hours"] = pd.to_numeric(d["6a_hours_sleep"], errors="coerce")
-    d["obesity"] = (d["bmi_kg_m2"] >= 30).astype(int)
+    # missing BMI -> missing label (dropped by complete-case), never "not obese"
+    d["obesity"] = (d["bmi_kg_m2"] >= 30).astype(float).where(d["bmi_kg_m2"].notna())
     d["sex_male"] = (d["sex"] == "Male").astype(int)
     d["log_met"] = np.log1p(d["total_met"])
     d["water_l"] = d["water_ml"] / 1000

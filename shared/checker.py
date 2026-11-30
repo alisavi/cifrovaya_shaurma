@@ -465,6 +465,13 @@ def main() -> int:
         forbidden_issues.append("sha256_mismatch_or_missing")
     if not all(v == "ok" for v in artifacts.values()):
         forbidden_issues.append("required_artifact_missing")
+    manual_path = review / "manual_review.md"
+    manual = {"file": "review/manual_review.md", "open": None, "closed": None}
+    if manual_path.exists():
+        mtext = manual_path.read_text(encoding="utf-8")
+        manual["open"] = len(re.findall(r"^\s*-\s*\[ \]", mtext, re.M))
+        manual["closed"] = len(re.findall(r"^\s*-\s*\[[xX]\]", mtext, re.M))
+        manual["open_items"] = [l.strip()[6:] for l in mtext.splitlines() if re.match(r"^\s*-\s*\[ \]", l)]
     overall = "ok" if weighted >= rubric.get("scoring", {}).get("pass_threshold", 0.8) and not blockers else ("partial" if weighted > 0 else "missing")
     out = {
         "rubric": rubric.get("id", "practice-v1"),
@@ -475,6 +482,7 @@ def main() -> int:
         "summary": {"weighted_compliance": round(weighted, 4), "blockers": len(blockers), "status": overall},
         "blockers": blockers,
         "forbidden_issues": forbidden_issues,
+        "manual_review": manual,
         "not_automated": [
             "достаточно ли строг критерий гипотезы (напр. совпадение знака при CI, включающем 1)",
             "корректность кодировок в исходном коде очистки, кроме проверяемых по выходам",
@@ -486,6 +494,10 @@ def main() -> int:
     (review / "report.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print(f"checker: weighted_compliance={weighted:.4f}, blockers={len(blockers)}, status={overall}")
+    if manual["open"] is None:
+        print("  manual review    не выполнена (нет review/manual_review.md)")
+    else:
+        print(f"  manual review    открыто {manual['open']}, закрыто {manual['closed']}")
     for c in criteria_out:
         print(f"  {c['id']:16s} {c['status']}")
         for g in c["gap"]:

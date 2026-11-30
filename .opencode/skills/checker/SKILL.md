@@ -1,7 +1,7 @@
 ---
 name: checker
-description: Проверяет работу w1-hab по рубрике shared/rubric/practice-v1.json и пишет review/report.json со статусами ok / partial / missing, evidence-цитатами и gap; v4: проверки корректности в shared/checker.py + явный список того, что проверяет только ревьюер. Оценку не выставляет.
-version: 4
+description: Проверяет работу w1-hab по рубрике shared/rubric/practice-v1.json и пишет review/report.json со статусами ok / partial / missing, evidence-цитатами и gap; v5: автоматические проверки корректности в shared/checker.py + процедура ручной проверки M1–M7 в review/manual_review.md. Оценку не выставляет.
+version: 5
 ---
 
 # Checker: проверка по рубрике
@@ -18,18 +18,14 @@ version: 4
 
 1. Прочитай рубрику. Если её нет — blocker `rubric_missing`; не придумывай
    критерии.
-2. Проверь `required_artifacts`: `works/w1-hab/spec.md`,
-   `data/PASSPORT.md`, `out/metrics.json`, `out/factors.csv`,
-   `report/report.html`, `review/report.json`.
-3. По каждому критерию собери **evidence**: путь, **цитата** и число.
-   Для `partial` / `missing` заполни `gap` — чего именно не хватает.
-4. Присвой статус:
-   - `ok` — все проверки выполнены;
-   - `partial` — часть выполнена, пробел устраним;
-   - `missing` — критерий не выполнен или артефакта нет.
-5. Проверь запреты (`forbidden`): причинные формулировки, mean/median
-   imputation, отсутствие паспорта, выдуманные ссылка/лицензия/хеш.
-6. Ничего не исправляй и не выставляй оценку человеку.
+2. Запусти `python shared/checker.py` (из корня репозитория; `--root PATH`
+   — для проверки другой копии). Он пишет `review/report.json` со статусами,
+   evidence и gap по каждому критерию.
+3. Прочитай каждый `gap` и `blockers`; не смягчай и не скрывай их.
+4. Выполни ручные пробы M1–M7 (ниже) и запиши результат в
+   `review/manual_review.md`; перезапусти `checker.py`, чтобы счётчик
+   `manual_review` обновился.
+5. Ничего в работе не исправляй и не выставляй оценку — её ставит человек.
 
 ## Два уровня проверки
 
@@ -54,47 +50,59 @@ version: 4
 | causality | **основы** «вызыва-», «влия(ет/ние…)», «приводит к», «causes» во всех отчётах, двух README и markdown notebook (отрицания «не/нельзя/без» допускаются); ассоциации/гипотезы; ≥3 ограничения (конфаундеры, обратная причинность, самоотчёт, complete-case) |
 | reproducibility | seed; ≥3 версии библиотек; скрипт загрузки; **KT-2 freeze: sha256 handover совпадает** (CRLF нормализуется) |
 
-## Что код не проверяет — проверь сам
+## Ручная проверка — процедура
 
-- Строгость критериев гипотез: совпадение знака при CI, включающем 1, не
-  является репликацией; вердикт должен опираться на CI/парную разность.
-- Кодировки в коде очистки, не видимые в выходах (например, BRFSS
-  `MENTHLTH` 77/99, `_TOTINDA` = 9; правило 7/9 только для кодовых
-  категорий, не для часов сна).
-- Survey-дизайн: вес соответствует самой малой подвыборке (`WTDRD1` для
-  диеты), domain-анализ вместо подвыборки.
-- Уместность методов и интерпретации; ограничения, которые не названы.
+`checker.py` переписывает `review/report.json` при каждом запуске, поэтому
+ручные находки пиши в **`review/manual_review.md`** (его код не трогает, а
+только считает открытые пункты в поле `manual_review` отчёта).
 
-Каждую находку оформляй как `gap` с путём и цитатой.
+Для каждого пункта — короткая проба, путь и цитата/число:
+
+| # | Что проверить | Проба |
+|---|---|---|
+| M1 | Критерии H1–H3 не ослаблены после результатов; знак при CI, включающем 1, не выдан за репликацию | сравни формулировки в `notebook.ipynb` (ячейка гипотез), `spec.md` и вердикты в `report.html` |
+| M2 | Специальные коды только по кодбуку (BRFSS `MENTHLTH` 77/99, `_TOTINDA` 9; 7/9 не применены к `SLD012`) | `grep -n "MENTHLTH\|_TOTINDA\|clean_replace" works/w1-hab/analysis.py`; сверь с `executor/references/coding_rules.md` |
+| M3 | Метки исхода NaN, а не 0, при пропущенном источнике | найди `astype(int)` / `astype(float)` на условиях в `analysis.py` |
+| M4 | Survey: вес самой малой подвыборки (`WTDRD1` для диеты), domain-анализ | `metrics.json → survey_weighted.weight`, `n_design` > `n` |
+| M5 | CI ΔAUC включает выборочную неопределённость test | `metrics.json → blocks_ci_method` |
+| M6 | Оговорки к интерпретации: VIF нутриентов, размер блоков, мета-анализ описательный | поиск «VIF», «описатель» в `report.html` |
+| M7 | Числа вне отчёта (README, notebook, дек) совпадают с `metrics.json` | grep старых значений n / AUC |
+
+Формат `review/manual_review.md`:
+
+```markdown
+# Ручная проверка — <дата>
+- [ ] M2: analysis.py:925 — `_TOTINDA == 9` кодируется как «неактивен»; должно быть NaN
+- [x] M4: survey_weighted.weight = WTDRD1, n_design 9254 > n 4082
+```
+
+`- [ ]` — открытая находка, `- [x]` — проверено/закрыто. Каждая открытая
+находка — с путём и цитатой. Статусы рубрики вручную не меняй.
 
 ## Выход: `review/report.json`
 
 ```json
 {
   "rubric": "practice-v1",
+  "checker_version": 4,
   "checked_at": "ISO-8601",
-  "artifacts": {
-    "out/metrics.json": "ok",
-    "out/factors.csv": "missing"
-  },
+  "artifacts": {"works/w1-hab/out/metrics.json": "ok"},
   "criteria": [
     {
-      "id": "passport",
+      "id": "cleaning",
       "status": "ok",
-      "weight": 0.12,
-      "evidence": [
-        "data/PASSPORT.md: url, license, sha256; цитата: «sha256 …»",
-        "фактический hash совпал"
-      ],
+      "weight": 0.15,
+      "evidence": ["n до/после сходится по шагам: 9254 → 4082 за 12 шагов"],
       "gap": [],
+      "checks": [{"check": "…", "status": "ok", "evidence": "…"}],
       "blockers": []
     }
   ],
-  "summary": {
-    "weighted_compliance": 0.0,
-    "blockers": 0,
-    "status": "ok | partial | missing"
-  },
+  "summary": {"weighted_compliance": 1.0, "blockers": 0, "status": "ok"},
+  "blockers": [],
+  "forbidden_issues": [],
+  "manual_review": {"file": "review/manual_review.md", "open": 0, "closed": 7},
+  "not_automated": ["…"],
   "note": "Оценку выставляет человек; здесь только соответствие рубрике."
 }
 ```
@@ -110,6 +118,10 @@ version: 4
 - Не сравнивай числа «на глаз»: бери их из JSON/CSV.
 
 ## CHANGELOG
+
+- v5 (2026-11-30): процедура ручной проверки M1–M7 с пробами; ручные
+  находки — в `review/manual_review.md` (не затираются checker.py); пример
+  JSON приведён к фактическому формату v4.
 
 - v4 (2026-11-30): документ приведён к коду `checker.py` v4 (раньше часть
   заявленных проверок в коде не выполнялась); разделены автоматические и
