@@ -1,6 +1,6 @@
 ---
 name: report-parity
-description: Checks that canonical numbers from metrics.json, factors.csv and the handover contract appear in every required report, README, notebook and handover file, and that configured stale values are gone. Writes review/parity.json + Markdown and fails on missing or stale numbers.
+description: Use after every rerun to prove all documents show the current numbers: canonical facts from metrics.json/factors.csv must appear (numeric boundaries) in reports, READMEs, notebook; old values from a git ref (stale_from) or a stale list must be gone. Writes review/parity.{json,md}; exit 1 on missing or stale numbers.
 version: 2
 ---
 

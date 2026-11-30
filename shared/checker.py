@@ -434,7 +434,8 @@ def main() -> int:
     # ------------------------------------------------------------------
     # Audit skills (shared/run_audits.py) folded into the rubric criteria.
     # Absent -> not counted (run them!); stale (older than metrics.json) ->
-    # partial; hard error -> missing; warnings -> ok with the warnings quoted.
+    # partial; hard error -> missing; warnings -> ok, and listed in
+    # pending_decisions until review/decisions.json records a human decision.
     # ------------------------------------------------------------------
     audit_map = {
         "data_quality.json": ("cleaning", "аудит качества данных (data-quality-audit)"),
@@ -444,6 +445,17 @@ def main() -> int:
     }
     metrics_time = str(metrics.get("generated_at", ""))
     audits_summary = {}
+    # Human decisions on audit warnings: review/decisions.json. A decision
+    # counts only with a reason, a person and a date — the checker never
+    # accepts a warning on its own.
+    decisions_raw = (load_json(review / "decisions.json") or {}).get("decisions", [])
+    decided = {
+        (d.get("skill"), d.get("check"))
+        for d in decisions_raw
+        if d.get("decision") in {"accept", "accepted"} and d.get("reason") and d.get("by") and d.get("date")
+    }
+    incomplete_decisions = [d for d in decisions_raw if (d.get("skill"), d.get("check")) not in decided]
+    pending_decisions = []
     for fname, (crit_id, label) in audit_map.items():
         data = load_json(review / fname)
         if not data:
@@ -466,8 +478,16 @@ def main() -> int:
             add(results[crit_id], label, False, f"{fname}: errors={summary.get('errors')}: {', '.join(map(str, bad[:6]))}")
         else:
             warn = [c.get("id") for c in data.get("checks", []) if c.get("status") == "warning"]
-            add(results[crit_id], label, True,
-                f"{fname}: {st}" + (f"; предупреждения (нужно решение человека): {', '.join(warn)}" if warn else ""))
+            skill = data.get("skill", fname)
+            accepted = [w for w in warn if (skill, w) in decided]
+            pending = [w for w in warn if (skill, w) not in decided]
+            pending_decisions += [{"skill": skill, "check": w} for w in pending]
+            note = ""
+            if accepted:
+                note += "; предупреждения приняты (review/decisions.json): " + ", ".join(accepted)
+            if pending:
+                note += "; ждут решения человека: " + ", ".join(pending)
+            add(results[crit_id], label, True, f"{fname}: {st}{note}")
 
     # ------------------------------------------------------------------
     # Assemble report
@@ -522,6 +542,8 @@ def main() -> int:
         "forbidden_issues": forbidden_issues,
         "manual_review": manual,
         "audits": audits_summary,
+        "pending_decisions": pending_decisions,
+        "incomplete_decisions": incomplete_decisions,
         "not_automated": [
             "достаточно ли строг критерий гипотезы (напр. совпадение знака при CI, включающем 1)",
             "корректность кодировок в исходном коде очистки, кроме проверяемых по выходам",
@@ -534,6 +556,11 @@ def main() -> int:
 
     print(f"checker: weighted_compliance={weighted:.4f}, blockers={len(blockers)}, status={overall}")
     print("  audits           " + ", ".join(f"{k.split('.')[0]}={v}" for k, v in audits_summary.items()))
+    if pending_decisions:
+        print("  decisions        ждут решения: " + ", ".join(f"{d['skill']}/{d['check']}" for d in pending_decisions)
+              + "  → review/decisions.json")
+    if incomplete_decisions:
+        print(f"  decisions        неполных записей (нужны reason, by, date): {len(incomplete_decisions)}")
     if manual["open"] is None:
         print("  manual review    не выполнена (нет review/manual_review.md)")
     else:

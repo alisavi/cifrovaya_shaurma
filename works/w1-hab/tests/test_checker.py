@@ -49,6 +49,36 @@ class CheckerTest(unittest.TestCase):
         ]:
             self.assertIn(name, checks)
 
+    def test_decisions_accept_warnings_only_when_complete(self):
+        import shutil, subprocess, sys, tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            shutil.copytree(ROOT / "shared", root / "shared")
+            shutil.copytree(
+                ROOT / "works" / "w1-hab", root / "works" / "w1-hab",
+                ignore=shutil.ignore_patterns("raw", "brfss_subset*", "__pycache__", "*.ipynb_checkpoints"),
+            )
+            review = root / "works" / "w1-hab" / "review"
+
+            def run(decisions):
+                (review / "decisions.json").write_text(json.dumps({"decisions": decisions}), encoding="utf-8")
+                subprocess.run([sys.executable, str(root / "shared" / "checker.py"), "--root", str(root)],
+                               capture_output=True, text=True, encoding="utf-8", check=True)
+                return json.loads((review / "report.json").read_text(encoding="utf-8"))
+
+            warn_ids = [c["id"] for c in json.loads((review / "data_quality.json").read_text(encoding="utf-8"))["checks"]
+                        if c["status"] == "warning"]
+            if not warn_ids:
+                self.skipTest("no data-quality warnings to decide on")
+            incomplete = [{"skill": "data-quality-audit", "check": w, "decision": "accept", "reason": "x"} for w in warn_ids]
+            rep = run(incomplete)
+            self.assertTrue(rep["pending_decisions"])
+            self.assertEqual(len(rep["incomplete_decisions"]), len(warn_ids))
+            complete = [dict(x, by="reviewer", date="2026-11-30") for x in incomplete]
+            rep = run(complete)
+            self.assertEqual(rep["pending_decisions"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

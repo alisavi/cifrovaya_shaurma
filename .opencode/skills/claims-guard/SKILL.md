@@ -1,6 +1,6 @@
 ---
 name: claims-guard
-description: Scans reports, notebooks and handovers for non-negated causal wording and checks a hypothesis ledger (H1/H2/H3) against configured verdicts. Writes review/claims.json + Markdown and fails on causal claims or verdict mismatches.
+description: Use before submitting or after changing conclusions of an observational study: finds non-negated causal wording (RU/EN verbs and nouns, clause-scoped negation) and checks that every hypothesis H1/H2/H3 has one verdict matching the verdict the pipeline computed (metrics.json). Writes review/claims.{json,md}; exit 1 on causal claims or verdict mismatches.
 version: 2
 ---
 

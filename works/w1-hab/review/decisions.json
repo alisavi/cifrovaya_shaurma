@@ -1,0 +1,15 @@
+{
+  "_schema": {
+    "purpose": "Human decisions on audit warnings (bundle rule: warnings need a recorded human decision).",
+    "fields": {
+      "skill": "audit skill id, e.g. data-quality-audit",
+      "check": "check id from review/<audit>.json, e.g. iqr_outliers",
+      "decision": "accept",
+      "reason": "why the warning is acceptable (evidence, not opinion)",
+      "by": "the person who decided (not an agent)",
+      "date": "YYYY-MM-DD"
+    },
+    "note": "A record without reason, by and date does not count. shared/checker.py lists undecided warnings in pending_decisions."
+  },
+  "decisions": []
+}

@@ -1,7 +1,7 @@
 {
   "rubric": "practice-v1",
   "checker_version": 5,
-  "checked_at": "2026-11-30T06:16:02+00:00",
+  "checked_at": "2026-11-30T06:58:14+00:00",
   "artifacts": {
     "works/w1-hab/spec.md": "ok",
     "works/w1-hab/data/PASSPORT.md": "ok",
@@ -133,7 +133,7 @@
         "средним не заполняли: none (complete-case); no mean/median filling",
         "n до/после сходится по шагам: 9254 → 4082 за 12 шагов",
         "коды отказа не попали в минуты активности: max MVPA = 14,580 мин/нед (предел 20,160)",
-        "аудит качества данных (data-quality-audit): data_quality.json: warning; предупреждения (нужно решение человека): iqr_outliers"
+        "аудит качества данных (data-quality-audit): data_quality.json: warning; ждут решения человека: iqr_outliers"
       ],
       "gap": [],
       "checks": [
@@ -180,7 +180,7 @@
         {
           "check": "аудит качества данных (data-quality-audit)",
           "status": "ok",
-          "evidence": "data_quality.json: warning; предупреждения (нужно решение человека): iqr_outliers"
+          "evidence": "data_quality.json: warning; ждут решения человека: iqr_outliers"
         }
       ],
       "blockers": []
@@ -415,6 +415,13 @@
     "claims.json": "ok",
     "parity.json": "ok"
   },
+  "pending_decisions": [
+    {
+      "skill": "data-quality-audit",
+      "check": "iqr_outliers"
+    }
+  ],
+  "incomplete_decisions": [],
   "not_automated": [
     "достаточно ли строг критерий гипотезы (напр. совпадение знака при CI, включающем 1)",
     "корректность кодировок в исходном коде очистки, кроме проверяемых по выходам",

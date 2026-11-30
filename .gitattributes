@@ -1,0 +1,13 @@
+# Files whose sha256 is frozen (KT-2 freeze, handover/contract.json, passport)
+# must be byte-identical on every checkout. Without this, core.autocrlf=true on
+# Windows rewrites them with CRLF and the recorded hashes no longer match.
+works/w1-hab/handover/*.csv   text eol=lf
+works/w1-hab/out/*.csv        text eol=lf
+works/w1-hab/data/processed/*.json text eol=lf
+data/processed/*.json         text eol=lf
+
+# Binary artifacts: never touch.
+*.joblib  binary
+*.png     binary
+*.pptx    binary
+*.parquet binary

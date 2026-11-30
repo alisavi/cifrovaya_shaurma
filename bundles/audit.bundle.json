@@ -1,7 +1,7 @@
 {
   "id": "audit",
   "title": "Audit: проверки качества, утечек, формулировок и чисел",
-  "version": 2,
+  "version": 3,
   "status": "active",
   "skills": [
     {
@@ -46,14 +46,17 @@
     "review/claims.json",
     "review/claims.md",
     "review/parity.json",
-    "review/parity.md"
+    "review/parity.md",
+    "review/decisions.json"
   ],
   "rules": [
     "Audit skills only report; they do not impute, delete rows, rewrite reports or assign a grade.",
     "Hard errors block submission; warnings need a recorded human decision.",
     "Every check must include evidence and a machine-readable status.",
     "Config paths are repository-relative; numbers come from metrics.json/factors.csv, not from prose.",
-    "Run all four with `python shared/run_audits.py`; shared/checker.py folds the results into the rubric and marks an audit older than metrics.json as stale."
+    "Run all four with `python shared/run_audits.py`; shared/checker.py folds the results into the rubric and marks an audit older than metrics.json as stale.",
+    "Warnings are accepted only through review/decisions.json (skill, check, decision, reason, by, date); shared/checker.py lists undecided warnings in pending_decisions."
   ],
-  "runner": "shared/run_audits.py"
+  "runner": "shared/run_audits.py",
+  "ci": ".github/workflows/audits.yml (local only until a token with workflow scope pushes it)"
 }

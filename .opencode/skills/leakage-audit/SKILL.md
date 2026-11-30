@@ -1,6 +1,6 @@
 ---
 name: leakage-audit
-description: Audits a model handover for target/ID leakage, train/test overlap, contract hash/split mismatches and suspiciously strong single features. Writes review/leakage.json + Markdown and fails on hard errors.
+description: Use before trusting any test metric or when receiving a model handover: target/ID in features, train/test overlap, frozen test set == test split row for row, contract hashes and split sizes (CRLF-tolerant), scaler fitted on train only, suspiciously strong single features. Writes review/leakage.{json,md}; exit 1 on hard errors.
 version: 2
 ---
 

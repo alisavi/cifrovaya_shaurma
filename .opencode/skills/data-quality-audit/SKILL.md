@@ -1,6 +1,6 @@
 ---
 name: data-quality-audit
-description: Deterministic audit of a modelling table — schema, duplicate IDs, target balance, missing codes, ranges, outliers and n before/after. Writes review/data_quality.json + Markdown and fails on hard errors.
+description: Use before modelling or after any cleaning change to gate a modelling table: schema, duplicate IDs, target, special codes, plausibility ranges (warnings) and physical hard ranges (errors), n/events vs metrics.json. Deterministic CLI; writes review/data_quality.{json,md}; exit 1 on hard errors. Reports only — never imputes or deletes.
 version: 2
 ---
 
