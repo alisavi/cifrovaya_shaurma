@@ -30,5 +30,6 @@
     }
   },
   "cleaning_log": "data/processed/cleaning_log.md",
+  "availability": "local only; cleaned files are not tracked in git because AI4FoodDB is CC BY-NC-ND 4.0",
   "note": "CSV is the canonical human-readable copy; parquet is the binary copy. Both hashes are full sha256."
 }
